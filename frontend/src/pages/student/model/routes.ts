@@ -9,6 +9,7 @@ export const studentPages = [
     path: "/dashboard/projects",
     icon: "target",
   },
+  { id: "kanban", label: "Kanban", path: "/dashboard/kanban", icon: "board" },
   { id: "team", label: "Команда", path: "/dashboard/team", icon: "users" },
   {
     id: "achievements",

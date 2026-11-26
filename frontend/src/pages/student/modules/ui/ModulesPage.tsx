@@ -12,6 +12,13 @@ import { navigate } from "../../../../shared/lib/router";
 import { Icon } from "../../../../shared/ui/Icon";
 
 const completedModuleIds = new Set<string>();
+// Демо-режим: все модули открыты, без прохождения предыдущих.
+const UNLOCK_ALL_MODULES = true;
+
+function resolveStatus(module: ModuleContent): ModuleStatus {
+  const status = getModuleStatus(module, completedModuleIds);
+  return UNLOCK_ALL_MODULES && status === "locked" ? "available" : status;
+}
 const statusLabels: Record<ModuleStatus, string> = {
   locked: "Закрыт",
   available: "Доступен",
@@ -270,7 +277,7 @@ export function ModulesPage({ path }: { path: string }) {
     return (
       <ModuleDetail
         module={selectedModule}
-        status={getModuleStatus(selectedModule, completedModuleIds)}
+        status={resolveStatus(selectedModule)}
       />
     );
   }
@@ -295,7 +302,7 @@ export function ModulesPage({ path }: { path: string }) {
 
       <ol className="mt-8 grid gap-4 xl:grid-cols-2">
         {modules.map((module) => {
-          const status = getModuleStatus(module, completedModuleIds);
+          const status = resolveStatus(module);
           const isLocked = status === "locked";
           const modulePath = `/dashboard/modules/${module.id}`;
           const content = (

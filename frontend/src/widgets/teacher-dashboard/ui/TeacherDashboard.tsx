@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { Icon } from "../../../shared/ui/Icon";
+import { Modal } from "../../../shared/ui/Modal";
+import { KanbanPanel } from "./KanbanPanel";
+import { ModulesPanel } from "./ModulesPanel";
 
-type Tab = "course" | "tasks" | "students";
+type Tab = "course" | "modules" | "kanban" | "tasks" | "students";
 
 type Course = {
   title: string;
@@ -94,6 +97,8 @@ const students: Student[] = [
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "course", label: "Курс" },
+  { id: "modules", label: "Модули" },
+  { id: "kanban", label: "Kanban" },
   { id: "tasks", label: "Задания и лабораторные" },
   { id: "students", label: "Студенты" },
 ];
@@ -197,6 +202,8 @@ export function TeacherDashboard({ name }: { name: string }) {
           onGithub={() => setGithubNotice(true)}
         />
       )}
+      {activeTab === "modules" && <ModulesPanel />}
+      {activeTab === "kanban" && <KanbanPanel />}
       {activeTab === "tasks" && (
         <TasksPanel tasks={tasks} onAdd={() => setTaskFormOpen(true)} />
       )}
@@ -444,49 +451,6 @@ function StudentsPanel({ students }: { students: Student[] }) {
         Привязка GitHub-профилей будет доступна после подключения интеграции.
       </p>
     </section>
-  );
-}
-
-function Modal({
-  title,
-  children,
-  onClose,
-}: {
-  title: string;
-  children: React.ReactNode;
-  onClose: () => void;
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-10 flex items-center justify-center bg-ink-950/40 p-5"
-      role="presentation"
-      onMouseDown={onClose}
-    >
-      <div
-        className="w-full max-w-lg rounded-xl bg-white p-6 shadow-(--shadow-popover) sm:p-8"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <h2
-            className="text-heading-lg font-bold text-ink-950"
-            id="modal-title"
-          >
-            {title}
-          </h2>
-          <button
-            className="text-body-sm font-bold text-ink-400 hover:text-ink-800"
-            aria-label="Закрыть"
-            onClick={onClose}
-          >
-            Закрыть
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
   );
 }
 

@@ -6,6 +6,7 @@ import { Icon } from "../../../shared/ui/Icon";
 import { AchievementsPage } from "../../student/achievements/ui/AchievementsPage";
 import { StudentHomePage } from "../../student/home/ui/StudentHomePage";
 import { ProjectsPage } from "../../student/projects/ui/ProjectsPage";
+import { KanbanPage } from "../../student/kanban/ui/KanbanPage";
 import { TeamPage } from "../../student/team/ui/TeamPage";
 import { getStudentPage } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
@@ -85,6 +86,7 @@ export function DashboardPage({ path }: { path: string }) {
                   </Suspense>
                 )}
                 {studentPage === "projects" && <ProjectsPage />}
+                {studentPage === "kanban" && <KanbanPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
                 {studentPage === "achievements" && <AchievementsPage />}
               </div>
