@@ -1,39 +1,36 @@
 import { useEffect, useState } from 'react'
-import { getRoleForEmail, mapSupabaseUser, type AuthMode, type Role, type User } from '../../../entities/user/model/types'
-import { isSupabaseConfigured, supabase } from '../../../shared/config/supabase'
+import type { AuthMode, User } from '../../../entities/user/model/types'
+import { ApiError, api, tokenStorage } from '../../../shared/api/client'
 import { navigate } from '../../../shared/lib/router'
+
+type AuthResponse = { token: string; user: User }
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null)
   const [authMode, setAuthMode] = useState<AuthMode>('login')
   const [authOpen, setAuthOpen] = useState(false)
-  const [role, setRole] = useState<Role>('student')
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isReady, setIsReady] = useState(!supabase)
+  const [isReady, setIsReady] = useState(!tokenStorage.get())
 
   useEffect(() => {
-    if (!supabase) return
+    if (!tokenStorage.get()) return
 
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        setFormError(error.message)
-        setIsReady(true)
-        return
-      }
-      const nextUser = data.session?.user ? mapSupabaseUser(data.session.user) : null
-      setUser(nextUser)
-      if (nextUser && !window.location.pathname.startsWith('/dashboard')) navigate('/dashboard')
-      setIsReady(true)
-    })
+    let active = true
+    api<User>('/api/me')
+      .then((me) => {
+        if (!active) return
+        setUser(me)
+        if (!window.location.pathname.startsWith('/dashboard')) navigate('/dashboard')
+      })
+      .catch((error: unknown) => {
+        // токен невалиден или просрочен — сбрасываем; при недоступности сервера оставляем
+        if (error instanceof ApiError && error.status === 401) tokenStorage.clear()
+        else if (active && error instanceof Error) setFormError(error.message)
+      })
+      .finally(() => { if (active) setIsReady(true) })
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const nextUser = session?.user ? mapSupabaseUser(session.user) : null
-      setUser(nextUser)
-      if (nextUser && !window.location.pathname.startsWith('/dashboard')) navigate('/dashboard')
-    })
-
-    return () => authListener.subscription.unsubscribe()
+    return () => { active = false }
   }, [])
 
   const openAuth = (mode: AuthMode) => {
@@ -43,58 +40,31 @@ export function useAuth() {
   }
 
   const submitAuth = async (email: string, password: string, name: string) => {
-    if (!supabase) {
-      setFormError('Supabase не настроен. Добавьте переменные окружения.')
-      return
-    }
-
     setIsSubmitting(true)
     setFormError('')
-    const result = authMode === 'login'
-      ? await supabase.auth.signInWithPassword({ email, password })
-      : await supabase.auth.signUp({ email, password, options: { data: { name, role: getRoleForEmail(email, role) } } })
-
-    setIsSubmitting(false)
-    if (result.error) {
-      setFormError(result.error.message)
-      return
-    }
-
-    if (authMode === 'register' && !result.data.session) {
-      setFormError('Проверьте почту и подтвердите email, чтобы завершить регистрацию.')
-      return
-    }
-    setAuthOpen(false)
-  }
-
-  const signInWithGithub = async () => {
-    if (!supabase) {
-      setFormError('Supabase не настроен. Добавьте переменные окружения.')
-      return
-    }
-
-    setIsSubmitting(true)
-    setFormError('')
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'github',
-      options: { redirectTo: `${window.location.origin}/dashboard` },
-    })
-    if (error) {
+    try {
+      const result = authMode === 'login'
+        ? await api<AuthResponse>('/api/auth/login', { method: 'POST', body: { email, password } })
+        : await api<AuthResponse>('/api/auth/register', { method: 'POST', body: { name, email, password } })
+      tokenStorage.set(result.token)
+      setUser(result.user)
+      setAuthOpen(false)
+      navigate('/dashboard')
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Не удалось выполнить запрос.')
+    } finally {
       setIsSubmitting(false)
-      setFormError(error.message)
     }
   }
 
-  const logout = async () => {
-    if (!supabase) return
-    const { error } = await supabase.auth.signOut()
-    if (error) setFormError(error.message)
-    else navigate('/')
+  const logout = () => {
+    tokenStorage.clear()
+    setUser(null)
+    navigate('/')
   }
 
   return {
-    user, authMode, authOpen, role, formError, isSubmitting, isReady,
-    isSupabaseConfigured, setAuthMode, setAuthOpen, setRole, setFormError,
-    openAuth, submitAuth, signInWithGithub, logout,
+    user, authMode, authOpen, formError, isSubmitting, isReady,
+    setAuthMode, setAuthOpen, setFormError, openAuth, submitAuth, logout,
   }
 }

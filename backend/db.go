@@ -1,0 +1,125 @@
+package main
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Role string
+
+const (
+	RoleStudent Role = "student"
+	RoleTeacher Role = "teacher"
+)
+
+type User struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Email        string `json:"email"`
+	Role         Role   `json:"role"`
+	PasswordHash string `json:"-"`
+}
+
+var (
+	ErrEmailTaken = errors.New("email уже зарегистрирован")
+	ErrNotFound   = errors.New("не найдено")
+)
+
+const schema = `
+create table if not exists users (
+  id            uuid primary key default gen_random_uuid(),
+  name          text not null check (char_length(btrim(name)) between 1 and 100),
+  email         text not null,
+  password_hash text not null,
+  role          text not null check (role in ('student', 'teacher')),
+  created_at    timestamptz not null default now()
+);
+create unique index if not exists users_email_lower_idx on users (lower(email));
+
+create table if not exists student_groups (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (char_length(btrim(name)) between 1 and 80),
+  created_by uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create table if not exists student_group_members (
+  group_id uuid not null references student_groups(id) on delete cascade,
+  user_id  uuid not null references users(id) on delete cascade,
+  position int  not null,
+  primary key (group_id, user_id)
+);
+create index if not exists student_group_members_user_idx on student_group_members (user_id);
+`
+
+type Store struct{ pool *pgxpool.Pool }
+
+func openStore(ctx context.Context, url string) (*Store, error) {
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	if _, err := pool.Exec(ctx, schema); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return &Store{pool: pool}, nil
+}
+
+func (s *Store) Close() { s.pool.Close() }
+
+func (s *Store) CreateUser(ctx context.Context, name, email, hash string, role Role) (User, error) {
+	u := User{Name: name, Email: email, Role: role}
+	err := s.pool.QueryRow(ctx,
+		`insert into users (name, email, password_hash, role) values ($1, $2, $3, $4) returning id`,
+		name, email, hash, string(role)).Scan(&u.ID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return User{}, ErrEmailTaken
+	}
+	return u, err
+}
+
+func scanUser(row pgx.Row) (User, error) {
+	var u User
+	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.PasswordHash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrNotFound
+	}
+	return u, err
+}
+
+func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
+	return scanUser(s.pool.QueryRow(ctx,
+		`select id, name, email, role, password_hash from users where lower(email) = lower($1)`, email))
+}
+
+func (s *Store) UserByID(ctx context.Context, id string) (User, error) {
+	return scanUser(s.pool.QueryRow(ctx,
+		`select id, name, email, role, password_hash from users where id::text = $1`, id))
+}
+
+func (s *Store) ListByRole(ctx context.Context, role Role) ([]User, error) {
+	rows, err := s.pool.Query(ctx,
+		`select id, name, email, role, password_hash from users where role = $1 order by name`, string(role))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	users := []User{}
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}

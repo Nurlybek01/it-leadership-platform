@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "../../../../entities/user/model/types";
-import { supabase } from "../../../../shared/config/supabase";
+import { api } from "../../../../shared/api/client";
 
 type GroupMember = { id: string; name: string; email: string };
 type StudentGroup = {
@@ -10,133 +10,47 @@ type StudentGroup = {
   createdAt: string;
   members: GroupMember[];
 };
-type StudentLookup = { user_id: string; name: string; email: string };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function parseGroupMember(value: unknown): GroupMember {
-  if (
-    !isRecord(value) ||
-    typeof value.id !== "string" ||
-    typeof value.name !== "string" ||
-    typeof value.email !== "string"
-  ) {
-    throw new Error("Не удалось загрузить список участников.");
-  }
-  return { id: value.id, name: value.name, email: value.email };
-}
-
-function parseGroups(value: unknown): StudentGroup[] {
-  if (!Array.isArray(value))
-    throw new Error("Не удалось загрузить список групп.");
-
-  return value.map((item) => {
-    if (
-      !isRecord(item) ||
-      typeof item.id !== "string" ||
-      typeof item.name !== "string" ||
-      typeof item.createdAt !== "string" ||
-      !Array.isArray(item.members)
-    ) {
-      throw new Error("Не удалось загрузить список групп.");
-    }
-    return {
-      id: item.id,
-      name: item.name,
-      createdAt: item.createdAt,
-      members: item.members.map(parseGroupMember),
-    };
-  });
-}
-
-function isStudentLookup(value: unknown): value is StudentLookup {
-  return (
-    isRecord(value) &&
-    typeof value.user_id === "string" &&
-    typeof value.name === "string" &&
-    typeof value.email === "string"
-  );
-}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "неизвестная ошибка";
-}
-
-function rpcErrorMessage(error: { code?: string; message: string }): string {
-  return error.code === "PGRST202"
-    ? "Функция Supabase не найдена. Примените SQL-миграцию групп или обновите кэш схемы командой NOTIFY pgrst, 'reload schema'."
-    : error.message;
 }
 
 export function TeamPage({ user }: { user: User }) {
   const [groups, setGroups] = useState<StudentGroup[]>([]);
   const [groupName, setGroupName] = useState("");
   const [email, setEmail] = useState("");
-  const [members, setMembers] = useState<StudentLookup[]>([]);
+  const [members, setMembers] = useState<GroupMember[]>([]);
   const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(Boolean(supabase));
+  const [isLoading, setIsLoading] = useState(true);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
 
-  const receiveGroups = useCallback(
-    (
-      data: unknown,
-      requestError: { code?: string; message: string } | null,
-    ) => {
-      setIsLoading(false);
-      if (requestError) {
-        setError(
-          `Не удалось загрузить группы: ${rpcErrorMessage(requestError)}`,
-        );
-        return;
-      }
-      try {
-        setGroups(parseGroups(data));
-        setError("");
-      } catch (parseError) {
-        setError(
-          parseError instanceof Error
-            ? parseError.message
-            : "Не удалось загрузить группы.",
-        );
-      }
-    },
-    [],
-  );
-
   const loadGroups = useCallback(async () => {
-    if (!supabase) return;
     try {
-      const { data, error: requestError } = await supabase.rpc(
-        "get_my_student_groups",
-      );
-      receiveGroups(data, requestError);
+      setGroups(await api<StudentGroup[]>("/api/groups"));
+      setError("");
     } catch (requestError) {
-      setIsLoading(false);
       setError(`Не удалось загрузить группы: ${errorMessage(requestError)}`);
     }
-  }, [receiveGroups]);
+  }, []);
 
   useEffect(() => {
-    if (!supabase) return;
     let isActive = true;
-    void Promise.resolve(supabase.rpc("get_my_student_groups"))
-      .then(({ data, error: requestError }) => {
-        if (isActive) receiveGroups(data, requestError);
+    api<StudentGroup[]>("/api/groups")
+      .then((data) => {
+        if (isActive) setGroups(data);
       })
       .catch((requestError: unknown) => {
-        if (!isActive) return;
-        setIsLoading(false);
-        setError(
-          `Не удалось загрузить группы: ${requestError instanceof Error ? requestError.message : "неизвестная ошибка"}`,
-        );
+        if (isActive)
+          setError(`Не удалось загрузить группы: ${errorMessage(requestError)}`);
+      })
+      .finally(() => {
+        if (isActive) setIsLoading(false);
       });
     return () => {
       isActive = false;
     };
-  }, [receiveGroups]);
+  }, []);
 
   const addMember = async () => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -155,69 +69,41 @@ export function TeamPage({ user }: { user: User }) {
       setError("Этот аккаунт уже добавлен в группу.");
       return;
     }
-    if (!supabase) {
-      setError("Supabase не настроен. Добавьте переменные окружения.");
-      return;
-    }
 
     setIsLookingUp(true);
     setError("");
     try {
-      const { data, error: requestError } = await supabase.rpc(
-        "find_student_by_email",
-        { p_email: normalizedEmail },
+      const found = await api<GroupMember>(
+        `/api/students/lookup?email=${encodeURIComponent(normalizedEmail)}`,
       );
-      setIsLookingUp(false);
-      if (requestError) {
-        setError(`Не удалось найти студента: ${rpcErrorMessage(requestError)}`);
-        return;
-      }
-      const found = Array.isArray(data) ? data[0] : null;
-      if (!isStudentLookup(found)) {
-        setError("Студент с таким email не найден.");
-        return;
-      }
-      if (members.some((member) => member.user_id === found.user_id)) {
-        setError("Этот участник уже добавлен в группу.");
-        return;
-      }
       setMembers((current) => [...current, found]);
       setEmail("");
     } catch (requestError) {
-      setIsLookingUp(false);
       setError(`Не удалось найти студента: ${errorMessage(requestError)}`);
-      return;
+    } finally {
+      setIsLookingUp(false);
     }
   };
 
   const createGroup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!supabase) {
-      setError("Supabase не настроен. Добавьте переменные окружения.");
-      return;
-    }
     setIsCreating(true);
     setError("");
     try {
-      const { error: requestError } = await supabase.rpc(
-        "create_student_group",
-        {
-          p_name: groupName.trim(),
-          p_member_emails: members.map((member) => member.email),
+      await api("/api/groups", {
+        method: "POST",
+        body: {
+          name: groupName.trim(),
+          memberEmails: members.map((member) => member.email),
         },
-      );
-      setIsCreating(false);
-      if (requestError) {
-        setError(`Не удалось создать группу: ${rpcErrorMessage(requestError)}`);
-        return;
-      }
+      });
       setGroupName("");
       setMembers([]);
       await loadGroups();
     } catch (requestError) {
-      setIsCreating(false);
       setError(`Не удалось создать группу: ${errorMessage(requestError)}`);
-      return;
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -240,11 +126,7 @@ export function TeamPage({ user }: { user: User }) {
         до 5 человек, включая вас.
       </p>
 
-      {!supabase ? (
-        <p className="mt-6 rounded-lg bg-amber-50 p-4 text-body-sm text-amber-800">
-          Для работы с группами настройте подключение Supabase.
-        </p>
-      ) : (
+      {(
         <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <form
             className="rounded-xl border border-(--color-border) p-5 sm:p-6"
@@ -304,7 +186,7 @@ export function TeamPage({ user }: { user: User }) {
                 {members.map((member) => (
                   <li
                     className="flex items-center justify-between gap-3 rounded-lg bg-ink-50 px-3 py-2"
-                    key={member.user_id}
+                    key={member.id}
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-body-sm font-semibold text-ink-800">
@@ -320,7 +202,7 @@ export function TeamPage({ user }: { user: User }) {
                       onClick={() =>
                         setMembers((current) =>
                           current.filter(
-                            (item) => item.user_id !== member.user_id,
+                            (item) => item.id !== member.id,
                           ),
                         )
                       }

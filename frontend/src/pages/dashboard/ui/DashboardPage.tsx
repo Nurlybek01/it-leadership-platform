@@ -51,7 +51,7 @@ export function DashboardPage({ path }: { path: string }) {
             </div>
             <button
               className="rounded-md border border-(--color-border) bg-white px-4 py-2.5 text-body-sm font-semibold text-ink-800 transition-all hover:border-brand-300 hover:text-brand-600"
-              onClick={() => void auth.logout()}
+              onClick={auth.logout}
             >
               Выйти
             </button>

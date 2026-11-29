@@ -14,22 +14,18 @@ export function HomePage() {
       <Header
         user={auth.user}
         onLogin={openLogin}
-        onLogout={() => void auth.logout()}
+        onLogout={auth.logout}
       />
       <Hero isAuthenticated={Boolean(auth.user)} onStart={openRegister} />
       <LandingSections onStart={openRegister} />
       {auth.authOpen && (
         <AuthModal
           mode={auth.authMode}
-          role={auth.role}
           error={auth.formError}
           isSubmitting={auth.isSubmitting}
-          isConfigured={auth.isSupabaseConfigured}
           onClose={() => auth.setAuthOpen(false)}
           onModeChange={auth.setAuthMode}
-          onRoleChange={auth.setRole}
           onSubmit={auth.submitAuth}
-          onGithub={() => void auth.signInWithGithub()}
           onClearError={() => auth.setFormError("")}
         />
       )}
