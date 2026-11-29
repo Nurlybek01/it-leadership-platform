@@ -11,6 +11,7 @@ type Config struct {
 	DatabaseURL string
 	JWTSecret   []byte
 	CORSOrigins []string
+	UploadDir   string
 }
 
 func loadConfig() (Config, error) {
@@ -18,6 +19,7 @@ func loadConfig() (Config, error) {
 		Port:        getenv("PORT", "8080"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		JWTSecret:   []byte(os.Getenv("JWT_SECRET")),
+		UploadDir:   getenv("UPLOAD_DIR", "./uploads"),
 	}
 	for _, o := range strings.Split(getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:5173"), ",") {
 		if o = strings.TrimSpace(o); o != "" {

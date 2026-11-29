@@ -29,6 +29,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/students/lookup", student(a.lookupStudent))
 	mux.Handle("GET /api/groups", student(a.listGroups))
 	mux.Handle("POST /api/groups", student(a.createGroup))
+	a.registerModuleRoutes(mux)
 	return a.cors(mux)
 }
 
@@ -130,7 +131,7 @@ func (a *API) cors(next http.Handler) http.Handler {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 				break
 			}
 		}

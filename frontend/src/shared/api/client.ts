@@ -40,3 +40,32 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   }
   return data as T
 }
+
+export const apiUrl = (path: string) => `${API_URL}${path}`
+
+// Загрузка файла через XHR: fetch не умеет отдавать прогресс отправки.
+export function uploadFile<T>(path: string, form: FormData, onProgress: (fraction: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_URL}${path}`)
+    const token = tokenStorage.get()
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total)
+    }
+    xhr.onerror = () => reject(new ApiError('Сервер недоступен. Попробуйте позже.', 0))
+    xhr.onload = () => {
+      let data: unknown = null
+      try { data = JSON.parse(xhr.responseText) } catch { /* пустой или не JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data as T)
+        return
+      }
+      const message = typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string'
+        ? data.error
+        : `Ошибка запроса (${xhr.status})`
+      reject(new ApiError(message, xhr.status))
+    }
+    xhr.send(form)
+  })
+}

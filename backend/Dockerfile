@@ -10,6 +10,9 @@ FROM alpine:3.21
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 app
 WORKDIR /app
 COPY --from=build /out/backend /app/backend
+RUN mkdir -p /data/uploads && chown app /data/uploads
+ENV UPLOAD_DIR=/data/uploads
+VOLUME /data/uploads
 USER app
 EXPOSE 8080
 ENTRYPOINT ["/app/backend"]
