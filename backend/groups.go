@@ -27,14 +27,14 @@ type Group struct {
 // StudentByEmail ищет именно студента (преподаватели в группы не добавляются).
 func (s *Store) StudentByEmail(ctx context.Context, email string) (User, error) {
 	return scanUser(s.pool.QueryRow(ctx,
-		`select id, name, email, role, password_hash from users
+		`select `+userCols+` from users
 		 where lower(email) = lower($1) and role = 'student'`, email))
 }
 
 // StudentsByEmails возвращает студентов с указанными email (в нижнем регистре).
 func (s *Store) StudentsByEmails(ctx context.Context, emails []string) ([]User, error) {
 	rows, err := s.pool.Query(ctx,
-		`select id, name, email, role, password_hash from users
+		`select `+userCols+` from users
 		 where lower(email) = any($1) and role = 'student' order by lower(email)`, emails)
 	if err != nil {
 		return nil, err

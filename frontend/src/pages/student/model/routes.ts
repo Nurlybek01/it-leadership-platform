@@ -24,9 +24,14 @@ export const studentPages = [
   icon: IconName;
 }[];
 
-export type StudentPage = (typeof studentPages)[number]["id"];
+export const profilePath = "/dashboard/profile";
+
+export type StudentPage =
+  | (typeof studentPages)[number]["id"]
+  | "profile";
 
 export function getStudentPage(pathname: string): StudentPage {
+  if (pathname === profilePath) return "profile";
   const exactPage = studentPages.find((page) => page.path === pathname)?.id;
   if (exactPage) return exactPage;
   return pathname.startsWith("/dashboard/modules/") ? "modules" : "home";

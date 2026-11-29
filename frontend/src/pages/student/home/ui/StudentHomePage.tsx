@@ -1,5 +1,7 @@
 import type { User } from '../../../../entities/user/model/types'
+import { directionLabels } from '../../../../entities/user/model/directions'
 import { Icon, type IconName } from '../../../../shared/ui/Icon'
+import { getEarnedAchievements, getLevelInfo } from '../../achievements/model/achievements'
 
 const stats = [
   { value: '68%', label: 'Общий прогресс', color: 'bg-brand-500' },
@@ -44,6 +46,8 @@ function getInitials(name: string) {
 
 export function StudentHomePage({ user }: { user: User }) {
   const firstName = user.name.split(' ')[0]
+  const totalXp = getEarnedAchievements().reduce((sum, item) => sum + item.xp, 0)
+  const { level, xpInLevel, xpForLevel } = getLevelInfo(totalXp)
 
   return (
     <>
@@ -70,15 +74,24 @@ export function StudentHomePage({ user }: { user: User }) {
             <div className="min-w-0">
               <p className="text-label font-bold uppercase tracking-wider text-brand-100">Твой профиль</p>
               <h2 className="mt-1 truncate font-display text-heading-lg font-bold sm:text-heading-xl" id="student-profile-title">{user.name}</h2>
-              <p className="mt-1 truncate text-body-sm text-white/75">{user.email}</p>
+              <p className="mt-1 truncate text-body-sm text-white/75">{user.nickname ? `@${user.nickname} · ` : ''}{user.email}</p>
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 md:min-w-[360px]">
-            <ProfileDetail icon="users" label="Учебная группа" value="IT-24 · команда «Вектор»" />
-            <ProfileDetail icon="target" label="Роль в команде" value="Фасилитатор" />
+            <ProfileDetail icon="users" label="Учебная группа" value={user.studyGroup || 'Не указана'} />
+            <ProfileDetail icon="target" label="Направление в IT" value={user.direction ? (directionLabels[user.direction] ?? user.direction) : 'Не выбрано'} />
           </div>
         </div>
-        <p className="relative mt-6 border-t border-white/15 pt-4 text-body-xs text-white/70">Группа и роль в команде пока показаны на демонстрационных данных.</p>
+        <div className="relative mt-6 flex items-center gap-3 border-t border-white/15 pt-4">
+          <span className="shrink-0 rounded-pill bg-white/15 px-3 py-1 text-body-xs font-bold">Уровень {level}</span>
+          <div className="h-2 flex-1 overflow-hidden rounded-pill bg-white/15" role="progressbar" aria-label="Прогресс до следующего уровня" aria-valuemin={0} aria-valuemax={xpForLevel} aria-valuenow={xpInLevel}>
+            <div className="h-full rounded-pill bg-white" style={{ width: `${(xpInLevel / xpForLevel) * 100}%` }} />
+          </div>
+          <span className="shrink-0 text-body-xs font-semibold tabular-nums">{totalXp} XP</span>
+        </div>
+        <p className="relative mt-4 text-body-sm leading-relaxed text-white/85">
+          {user.bio || 'Расскажите о себе в профиле — нажмите на свою почту в правом верхнем углу.'}
+        </p>
       </section>
 
       <section className="mt-6 grid gap-4 md:grid-cols-3" aria-label="Учебная статистика">

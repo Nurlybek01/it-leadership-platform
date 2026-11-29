@@ -21,8 +21,15 @@ type User struct {
 	Name         string `json:"name"`
 	Email        string `json:"email"`
 	Role         Role   `json:"role"`
+	Nickname     string `json:"nickname"`
+	Bio          string `json:"bio"`
+	StudyGroup   string `json:"studyGroup"`
+	Direction    string `json:"direction"`
 	PasswordHash string `json:"-"`
 }
+
+// userCols — список колонок в порядке, ожидаемом scanUser.
+const userCols = `id, name, email, role, nickname, bio, study_group, direction, password_hash`
 
 var (
 	ErrEmailTaken = errors.New("email уже зарегистрирован")
@@ -39,6 +46,10 @@ create table if not exists users (
   created_at    timestamptz not null default now()
 );
 create unique index if not exists users_email_lower_idx on users (lower(email));
+alter table users add column if not exists nickname    text not null default '';
+alter table users add column if not exists bio         text not null default '';
+alter table users add column if not exists study_group text not null default '';
+alter table users add column if not exists direction   text not null default '';
 
 create table if not exists student_groups (
   id         uuid primary key default gen_random_uuid(),
@@ -89,7 +100,7 @@ func (s *Store) CreateUser(ctx context.Context, name, email, hash string, role R
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.PasswordHash)
+	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Nickname, &u.Bio, &u.StudyGroup, &u.Direction, &u.PasswordHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -98,17 +109,17 @@ func scanUser(row pgx.Row) (User, error) {
 
 func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
 	return scanUser(s.pool.QueryRow(ctx,
-		`select id, name, email, role, password_hash from users where lower(email) = lower($1)`, email))
+		`select `+userCols+` from users where lower(email) = lower($1)`, email))
 }
 
 func (s *Store) UserByID(ctx context.Context, id string) (User, error) {
 	return scanUser(s.pool.QueryRow(ctx,
-		`select id, name, email, role, password_hash from users where id::text = $1`, id))
+		`select `+userCols+` from users where id::text = $1`, id))
 }
 
 func (s *Store) ListByRole(ctx context.Context, role Role) ([]User, error) {
 	rows, err := s.pool.Query(ctx,
-		`select id, name, email, role, password_hash from users where role = $1 order by name`, string(role))
+		`select `+userCols+` from users where role = $1 order by name`, string(role))
 	if err != nil {
 		return nil, err
 	}
@@ -122,4 +133,19 @@ func (s *Store) ListByRole(ctx context.Context, role Role) ([]User, error) {
 		users = append(users, u)
 	}
 	return users, rows.Err()
+}
+
+type Profile struct {
+	Name       string
+	Nickname   string
+	Bio        string
+	StudyGroup string
+	Direction  string
+}
+
+func (s *Store) UpdateProfile(ctx context.Context, id string, p Profile) (User, error) {
+	return scanUser(s.pool.QueryRow(ctx,
+		`update users set name = $2, nickname = $3, bio = $4, study_group = $5, direction = $6
+		 where id::text = $1 returning `+userCols,
+		id, p.Name, p.Nickname, p.Bio, p.StudyGroup, p.Direction))
 }

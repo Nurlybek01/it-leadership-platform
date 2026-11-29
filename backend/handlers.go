@@ -25,6 +25,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/me", a.requireAuth(http.HandlerFunc(a.me)))
 	mux.Handle("GET /api/students", a.requireAuth(requireRole(RoleTeacher, http.HandlerFunc(a.listStudents))))
 	student := func(h http.HandlerFunc) http.Handler { return a.requireAuth(requireRole(RoleStudent, h)) }
+	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
 	mux.Handle("GET /api/students/lookup", student(a.lookupStudent))
 	mux.Handle("GET /api/groups", student(a.listGroups))
 	mux.Handle("POST /api/groups", student(a.createGroup))
@@ -129,7 +130,7 @@ func (a *API) cors(next http.Handler) http.Handler {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS")
 				break
 			}
 		}

@@ -72,3 +72,30 @@ export const onTimeLevels: { name: string; target: number; xp: number; tone: Ton
   { name: 'Золото', target: 25, xp: 350, tone: 'gold' },
   { name: 'Алмаз', target: 50, xp: 700, tone: 'diamond' },
 ]
+
+export type EarnedAchievement = { id: string; title: string; icon: IconName; tone: Tone; xp: number }
+
+// Все полученные достижения (пока на моковой статистике).
+export function getEarnedAchievements(): EarnedAchievement[] {
+  const simple = [...streakAchievements, ...perfectAchievements]
+    .filter((item) => item.current >= item.target)
+    .map(({ id, title, icon, tone, xp }) => ({ id, title, icon, tone, xp }))
+  const onTime = onTimeLevels
+    .filter((level) => mockStats.onTimeTasks >= level.target)
+    .map((level) => ({
+      id: `on-time-${level.target}`,
+      title: `Всегда в срок — ${level.name}`,
+      icon: 'clock' as const,
+      tone: level.tone,
+      xp: level.xp,
+    }))
+  return [...simple, ...onTime]
+}
+
+// Уровень N начинается с 100·(N−1)² XP: 0, 100, 400, 900, 1600…
+export function getLevelInfo(xp: number) {
+  const level = Math.floor(Math.sqrt(xp / 100)) + 1
+  const start = 100 * (level - 1) ** 2
+  const next = 100 * level ** 2
+  return { level, xpInLevel: xp - start, xpForLevel: next - start, toNext: next - xp }
+}

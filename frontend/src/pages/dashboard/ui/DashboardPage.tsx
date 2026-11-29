@@ -7,8 +7,9 @@ import { AchievementsPage } from "../../student/achievements/ui/AchievementsPage
 import { StudentHomePage } from "../../student/home/ui/StudentHomePage";
 import { ProjectsPage } from "../../student/projects/ui/ProjectsPage";
 import { KanbanPage } from "../../student/kanban/ui/KanbanPage";
+import { ProfilePage } from "../../student/profile/ui/ProfilePage";
 import { TeamPage } from "../../student/team/ui/TeamPage";
-import { getStudentPage } from "../../student/model/routes";
+import { getStudentPage, profilePath } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
 import { TeacherDashboard } from "../../../widgets/teacher-dashboard/ui/TeacherDashboard";
 
@@ -41,14 +42,42 @@ export function DashboardPage({ path }: { path: string }) {
             </span>
           </a>
           <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-body-xs font-bold text-ink-800">
-                {auth.user.name}
-              </p>
-              <p className="text-[10px] text-ink-500">
-                {roleLabels[auth.user.role]}
-              </p>
-            </div>
+            {auth.user.role === "student" ? (
+              <a
+                aria-current={studentPage === "profile" ? "page" : undefined}
+                className={`block min-w-0 max-w-40 truncate rounded-md px-3 py-1.5 text-right transition-colors hover:bg-brand-50 sm:max-w-none ${studentPage === "profile" ? "bg-brand-50" : ""}`}
+                href={profilePath}
+                title="Открыть профиль"
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  navigate(profilePath);
+                }}
+              >
+                <p className="text-body-xs font-bold text-ink-800">
+                  {auth.user.name}
+                </p>
+                <p className="text-[10px] text-brand-600 underline-offset-2 hover:underline">
+                  {auth.user.email}
+                </p>
+              </a>
+            ) : (
+              <div className="hidden text-right sm:block">
+                <p className="text-body-xs font-bold text-ink-800">
+                  {auth.user.name}
+                </p>
+                <p className="text-[10px] text-ink-500">
+                  {roleLabels[auth.user.role]}
+                </p>
+              </div>
+            )}
             <button
               className="rounded-md border border-(--color-border) bg-white px-4 py-2.5 text-body-sm font-semibold text-ink-800 transition-all hover:border-brand-300 hover:text-brand-600"
               onClick={auth.logout}
@@ -89,6 +118,9 @@ export function DashboardPage({ path }: { path: string }) {
                 {studentPage === "kanban" && <KanbanPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
                 {studentPage === "achievements" && <AchievementsPage />}
+                {studentPage === "profile" && (
+                  <ProfilePage user={auth.user} onSaved={auth.setUser} />
+                )}
               </div>
             </>
           )}

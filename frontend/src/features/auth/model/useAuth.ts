@@ -65,6 +65,6 @@ export function useAuth() {
 
   return {
     user, authMode, authOpen, formError, isSubmitting, isReady,
-    setAuthMode, setAuthOpen, setFormError, openAuth, submitAuth, logout,
+    setUser, setAuthMode, setAuthOpen, setFormError, openAuth, submitAuth, logout,
   }
 }
