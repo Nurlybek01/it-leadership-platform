@@ -1,144 +1,12 @@
 import type { ReactNode } from "react";
-import { Icon } from "../../../../shared/ui/Icon";
 import {
-  mockStats,
-  onTimeLevels,
-  perfectAchievements,
-  streakAchievements,
-  type Achievement,
-  type Tone,
+  allBadges,
+  getEarnedBadges,
+  getLevelInfo,
+  getTotalXp,
 } from "../model/achievements";
-import { toneStyles } from "./toneStyles";
-
-const lockedIcon = "bg-ink-100 text-ink-400";
-
-function ProgressBar({
-  value,
-  max,
-  tone,
-  label,
-}: {
-  value: number;
-  max: number;
-  tone: Tone;
-  label: string;
-}) {
-  return (
-    <div
-      aria-label={label}
-      aria-valuemax={max}
-      aria-valuemin={0}
-      aria-valuenow={value}
-      className="h-2 overflow-hidden rounded-full bg-ink-100"
-      role="progressbar"
-    >
-      <div
-        className={`h-full rounded-full transition-all ${toneStyles[tone].bar}`}
-        style={{ width: `${Math.min(100, (value / max) * 100)}%` }}
-      />
-    </div>
-  );
-}
-
-function XpTooltip({ xp }: { xp: number }) {
-  return (
-    <span
-      className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-ink-900 px-2.5 py-1.5 text-body-xs font-bold text-white opacity-0 shadow-lg transition-opacity group-focus-visible:opacity-100 group-hover:opacity-100"
-      role="tooltip"
-    >
-      +{xp} XP
-    </span>
-  );
-}
-
-function AchievementCard({
-  item,
-  badge,
-}: {
-  item: Omit<Achievement, "id">;
-  badge?: string;
-}) {
-  const done = item.current >= item.target;
-  return (
-    <li
-      className={`group relative rounded-xl border p-4 outline-none transition focus-visible:ring-2 focus-visible:ring-brand-300 ${
-        done
-          ? "border-brand-200 bg-white shadow-(--shadow-card)"
-          : "border-(--color-border) bg-ink-50/60"
-      }`}
-      tabIndex={0}
-    >
-      <XpTooltip xp={item.xp} />
-      <div className="flex items-start gap-3">
-        <span
-          className={`flex size-12 shrink-0 items-center justify-center rounded-lg ${done ? toneStyles[item.tone].icon : lockedIcon}`}
-        >
-          <Icon name={item.icon} className="size-6" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3
-              className={`truncate font-semibold ${done ? "text-ink-900" : "text-ink-600"}`}
-            >
-              {item.title}
-            </h3>
-            {badge && (
-              <span className="shrink-0 rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold uppercase text-ink-600">
-                {badge}
-              </span>
-            )}
-          </div>
-          <p className="mt-0.5 text-body-xs text-ink-500">{item.description}</p>
-        </div>
-        {done && (
-          <span
-            aria-label="Получено"
-            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success-100 text-success-600"
-          >
-            <Icon name="check" className="size-4" />
-          </span>
-        )}
-      </div>
-      <div className="mt-4 flex items-center gap-3">
-        <div className="flex-1">
-          <ProgressBar
-            label={item.title}
-            max={item.target}
-            tone={item.tone}
-            value={item.current}
-          />
-        </div>
-        <span className="text-body-xs font-semibold tabular-nums text-ink-500">
-          {item.current}/{item.target}
-        </span>
-      </div>
-    </li>
-  );
-}
-
-function OnTimeCard() {
-  const count = mockStats.onTimeTasks;
-  const reached = onTimeLevels.filter((level) => count >= level.target);
-  const current = reached[reached.length - 1];
-  const next = onTimeLevels.find((level) => count < level.target);
-  const shown = next ?? onTimeLevels[onTimeLevels.length - 1];
-  return (
-    <AchievementCard
-      badge={current ? current.name : "Не открыто"}
-      item={{
-        title: "Всегда в срок",
-        description: next
-          ? `Сдайте ${next.target} задач вовремя — уровень «${next.name}»`
-          : "Максимальный уровень достигнут",
-        icon: "clock",
-        tone: current ? current.tone : shown.tone,
-        xp: shown.xp,
-        current: Math.min(count, shown.target),
-        target: shown.target,
-      }}
-    />
-  );
-}
+import { badgeGroups, badgeState } from "../model/badgeCatalog";
+import { AchievementBadge } from "./AchievementBadge";
 
 function Section({
   title,
@@ -161,22 +29,13 @@ function Section({
 }
 
 export function AchievementsPage() {
-  const earnedList = [...streakAchievements, ...perfectAchievements].filter(
-    (item) => item.current >= item.target,
-  );
-  const earnedOnTime = onTimeLevels.filter(
-    (level) => mockStats.onTimeTasks >= level.target,
-  );
-  const earnedXp =
-    earnedList.reduce((sum, item) => sum + item.xp, 0) +
-    earnedOnTime.reduce((sum, level) => sum + level.xp, 0);
-
+  const totalXp = getTotalXp();
   const stats = [
-    { label: "Получено XP", value: String(earnedXp) },
-    { label: "Серия входов", value: `${mockStats.loginStreakDays} дн.` },
+    { label: "Получено XP", value: String(totalXp) },
+    { label: "Уровень", value: String(getLevelInfo(totalXp).level) },
     {
       label: "Достижений открыто",
-      value: String(earnedList.length + earnedOnTime.length),
+      value: `${getEarnedBadges().length} из ${allBadges.length}`,
     },
   ];
 
@@ -211,30 +70,23 @@ export function AchievementsPage() {
         ))}
       </dl>
 
-      <Section
-        title="Постоянство"
-        hint="Заходите на платформу каждый день, чтобы не прерывать серию."
-      >
-        {streakAchievements.map((item) => (
-          <AchievementCard item={item} key={item.id} />
-        ))}
-      </Section>
-
-      <Section
-        title="Идеальные задания"
-        hint="Задания, закрытые на 100%, накапливаются."
-      >
-        {perfectAchievements.map((item) => (
-          <AchievementCard item={item} key={item.id} />
-        ))}
-      </Section>
-
-      <Section
-        title="Дисциплина"
-        hint="Чем больше задач сдано вовремя, тем круче цвет иконки."
-      >
-        <OnTimeCard />
-      </Section>
+      {badgeGroups.map((group) => (
+        <Section hint={group.hint} key={group.id} title={group.title}>
+          {group.badges.map((badge) => (
+            <li className="list-none" key={badge.id}>
+              <AchievementBadge
+                colorInner={(badge.colors ?? group).colorInner}
+                colorOuter={(badge.colors ?? group).colorOuter}
+                description={badge.description}
+                icon={badge.icon}
+                state={badgeState(badge)}
+                title={badge.title}
+                xp={badge.xp}
+              />
+            </li>
+          ))}
+        </Section>
+      ))}
     </section>
   );
 }

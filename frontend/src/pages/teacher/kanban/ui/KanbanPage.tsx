@@ -1,4 +1,4 @@
-import { KanbanBoard, type Column } from "../../kanban/ui/KanbanBoard";
+import { KanbanBoard, type Column } from "../../../../widgets/kanban/ui/KanbanBoard";
 
 const teacherColumns: Column[] = [
   {
@@ -66,7 +66,7 @@ const teacherColumns: Column[] = [
   },
 ];
 
-export function KanbanPanel() {
+export function KanbanPage() {
   return (
     <KanbanBoard
       initialColumns={teacherColumns}

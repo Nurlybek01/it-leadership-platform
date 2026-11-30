@@ -3,12 +3,11 @@ import type { FormEvent } from "react";
 import type { User } from "../../../../entities/user/model/types";
 import { directionLabels } from "../../../../entities/user/model/directions";
 import { api } from "../../../../shared/api/client";
-import { Icon } from "../../../../shared/ui/Icon";
 import {
-  getEarnedAchievements,
+  getEarnedBadges,
   getLevelInfo,
+  getTotalXp,
 } from "../../achievements/model/achievements";
-import { toneStyles } from "../../achievements/ui/toneStyles";
 
 const BIO_MAX = 500;
 const inputClass =
@@ -42,8 +41,8 @@ export function ProfilePage({
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const earned = getEarnedAchievements();
-  const totalXp = earned.reduce((sum, item) => sum + item.xp, 0);
+  const earned = getEarnedBadges();
+  const totalXp = getTotalXp();
   const { level, xpInLevel, xpForLevel, toNext } = getLevelInfo(totalXp);
 
   const field =
@@ -248,9 +247,10 @@ export function ProfilePage({
                   key={item.id}
                 >
                   <span
-                    className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${toneStyles[item.tone].icon}`}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white [&>svg]:size-5"
+                    style={{ backgroundColor: item.colorInner }}
                   >
-                    <Icon name={item.icon} className="size-5" />
+                    {item.icon}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-body-sm font-semibold text-ink-800">
                     {item.title}

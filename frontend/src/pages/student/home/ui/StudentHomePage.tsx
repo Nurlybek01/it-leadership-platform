@@ -1,18 +1,11 @@
 import type { User } from '../../../../entities/user/model/types'
 import { directionLabels } from '../../../../entities/user/model/directions'
 import { Icon, type IconName } from '../../../../shared/ui/Icon'
-import { getEarnedAchievements, getLevelInfo } from '../../achievements/model/achievements'
+import { allBadges, getEarnedBadges, getLevelInfo, getTotalXp } from '../../achievements/model/achievements'
 
-const stats = [
+const staticStats = [
   { value: '68%', label: 'Общий прогресс', color: 'bg-brand-500' },
   { value: '12', label: 'Заданий выполнено', color: 'bg-accent-500' },
-  { value: '08', label: 'Получено достижений', color: 'bg-success-500' },
-]
-
-const achievements: { title: string; description: string; icon: IconName; color: string }[] = [
-  { title: 'Командный игрок', description: 'Помогаете команде двигаться вперёд', icon: 'users', color: 'bg-accent-50 text-accent-700' },
-  { title: 'Чёткая цель', description: 'Ставите понятные и измеримые цели', icon: 'target', color: 'bg-brand-50 text-brand-700' },
-  { title: 'Первый шаг', description: 'Завершили первое задание курса', icon: 'check', color: 'bg-success-50 text-success-600' },
 ]
 
 const projects = [
@@ -46,7 +39,13 @@ function getInitials(name: string) {
 
 export function StudentHomePage({ user }: { user: User }) {
   const firstName = user.name.split(' ')[0]
-  const totalXp = getEarnedAchievements().reduce((sum, item) => sum + item.xp, 0)
+  const earnedBadges = getEarnedBadges()
+  const recentBadges = earnedBadges.slice(-3).reverse()
+  const totalXp = getTotalXp()
+  const stats = [
+    ...staticStats,
+    { value: String(earnedBadges.length), label: 'Получено достижений', color: 'bg-success-500' },
+  ]
   const { level, xpInLevel, xpForLevel } = getLevelInfo(totalXp)
 
   return (
@@ -183,17 +182,18 @@ export function StudentHomePage({ user }: { user: User }) {
           <p className="text-label font-bold uppercase text-brand-600">Твои успехи</p>
           <h2 className="mt-2 text-heading-lg font-bold text-ink-950">Достижения</h2>
           <div className="mt-5 space-y-4">
-            {achievements.map((achievement) => (
-              <div className="flex items-center gap-3" key={achievement.title}>
-                <span className={`flex size-10 shrink-0 items-center justify-center rounded-md ${achievement.color}`}><Icon name={achievement.icon} className="size-5" /></span>
+            {recentBadges.map((badge) => (
+              <div className="flex items-center gap-3" key={badge.id}>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-md text-white [&>svg]:size-5" style={{ backgroundColor: badge.colorInner }}>{badge.icon}</span>
                 <div className="min-w-0">
-                  <h3 className="text-body-sm font-bold text-ink-800">{achievement.title}</h3>
-                  <p className="mt-0.5 text-body-xs leading-relaxed text-ink-500">{achievement.description}</p>
+                  <h3 className="text-body-sm font-bold text-ink-800">{badge.title}</h3>
+                  <p className="mt-0.5 text-body-xs leading-relaxed text-ink-500">{badge.description}</p>
                 </div>
               </div>
             ))}
+            {recentBadges.length === 0 && <p className="text-body-sm text-ink-500">Пока нет достижений — всё впереди.</p>}
           </div>
-          <div className="mt-6 rounded-lg bg-ink-50 p-3 text-body-xs leading-relaxed text-ink-500">Достижения добавлены для демонстрации личного кабинета.</div>
+          <div className="mt-6 rounded-lg bg-ink-50 p-3 text-body-xs leading-relaxed text-ink-500">Открыто {earnedBadges.length} из {allBadges.length} достижений. Полный список — во вкладке «Достижения».</div>
         </article>
       </section>
     </>

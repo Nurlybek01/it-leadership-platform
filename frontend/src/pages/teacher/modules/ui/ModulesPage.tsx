@@ -3,9 +3,9 @@ import {
   countLabel,
   type LectureModule,
   type ModuleSummary,
-} from "../../../entities/module/model/lecture";
-import { api } from "../../../shared/api/client";
-import { useApiData } from "../../../shared/lib/useApiData";
+} from "../../../../entities/module/model/lecture";
+import { api } from "../../../../shared/api/client";
+import { useApiData } from "../../../../shared/lib/useApiData";
 import { ModuleEditor } from "./ModuleEditor";
 
 type View = { mode: "list" } | { mode: "edit"; id: string | null };
@@ -13,7 +13,7 @@ type View = { mode: "list" } | { mode: "edit"; id: string | null };
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : "Неизвестная ошибка";
 
-export function ModulesPanel() {
+export function ModulesPage() {
   const [view, setView] = useState<View>({ mode: "list" });
   const [reloadKey, setReloadKey] = useState(0);
   const [actionError, setActionError] = useState("");

@@ -1,0 +1,86 @@
+import { navigate } from "../../../shared/lib/router";
+import { Icon } from "../../../shared/ui/Icon";
+import {
+  teacherActions,
+  useTeacherState,
+} from "../../../pages/teacher/model/teacherStore";
+
+export function TeacherOverview({ name }: { name: string }) {
+  const { course, tasks } = useTeacherState();
+
+  return (
+    <>
+      <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+        <div>
+          <p className="text-label font-bold uppercase text-brand-600">
+            Кабинет преподавателя
+          </p>
+          <h1 className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950 sm:text-display-md">
+            Привет, {name.split(" ")[0]}!
+          </h1>
+          <p className="mt-3 text-body-md text-ink-500">
+            Управляйте учебной программой и следите за прогрессом студентов.
+          </p>
+        </div>
+        <button
+          className="inline-flex items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3.5 text-body-sm font-bold text-white transition-colors hover:bg-brand-700"
+          onClick={() => {
+            teacherActions.openTaskForm();
+            navigate("/dashboard/tasks");
+          }}
+        >
+          Добавить задание <Icon name="arrow" className="size-4" />
+        </button>
+      </div>
+
+      <section className="mt-8 rounded-xl bg-linear-to-br from-brand-700 to-brand-500 p-6 text-white shadow-(--shadow-card) sm:p-8">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <p className="text-label font-bold uppercase text-brand-200">
+              Ваш курс
+            </p>
+            <h2 className="mt-3 font-display text-heading-xl font-bold sm:text-display-md">
+              {course.title}
+            </h2>
+            <p className="mt-3 max-w-2xl text-body-md text-brand-100">
+              {course.description}
+            </p>
+          </div>
+          <span className="w-fit rounded-pill bg-white/15 px-3 py-1.5 text-body-xs font-bold">
+            32 студента
+          </span>
+        </div>
+      </section>
+
+      <section className="mt-8 grid gap-4 md:grid-cols-3">
+        <Stat value="32" label="Студента на курсе" color="bg-brand-500" />
+        <Stat value="78%" label="Средний прогресс" color="bg-accent-500" />
+        <Stat
+          value={String(
+            tasks.filter((task) => task.status === "Опубликовано").length,
+          )}
+          label="Активных заданий"
+          color="bg-success-500"
+        />
+      </section>
+    </>
+  );
+}
+
+function Stat({
+  value,
+  label,
+  color,
+}: {
+  value: string;
+  label: string;
+  color: string;
+}) {
+  return (
+    <article className="rounded-xl border border-(--color-border) bg-white p-5 shadow-(--shadow-card)">
+      <div className={`size-2.5 rounded-full ${color}`} />
+      <p className="mt-5 text-data-xl font-bold text-ink-950">{value}</p>
+      <p className="mt-1 text-body-sm text-ink-500">{label}</p>
+    </article>
+  );
+}

@@ -11,7 +11,14 @@ import { ProfilePage } from "../../student/profile/ui/ProfilePage";
 import { TeamPage } from "../../student/team/ui/TeamPage";
 import { getStudentPage, profilePath } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
-import { TeacherDashboard } from "../../../widgets/teacher-dashboard/ui/TeacherDashboard";
+import { TeacherOverview } from "../../../widgets/teacher-dashboard/ui/TeacherOverview";
+import { TeacherTabs } from "../../../widgets/teacher-dashboard/ui/TeacherTabs";
+import { CoursePage } from "../../teacher/course/ui/CoursePage";
+import { KanbanPage as TeacherKanbanPage } from "../../teacher/kanban/ui/KanbanPage";
+import { ModulesPage as TeacherModulesPage } from "../../teacher/modules/ui/ModulesPage";
+import { StudentsPage } from "../../teacher/students/ui/StudentsPage";
+import { TasksPage } from "../../teacher/tasks/ui/TasksPage";
+import { getTeacherPage } from "../../teacher/model/routes";
 
 const ModulesPage = lazy(() =>
   import("../../student/modules/ui/ModulesPage").then((module) => ({
@@ -22,6 +29,7 @@ const ModulesPage = lazy(() =>
 export function DashboardPage({ path }: { path: string }) {
   const auth = useAuth();
   const studentPage = getStudentPage(path);
+  const teacherPage = getTeacherPage(path);
 
   useEffect(() => {
     if (auth.isReady && !auth.user) navigate("/");
@@ -97,7 +105,15 @@ export function DashboardPage({ path }: { path: string }) {
           }
         >
           {auth.user.role === "teacher" ? (
-            <TeacherDashboard name={auth.user.name} />
+            <>
+              <TeacherOverview name={auth.user.name} />
+              <TeacherTabs activePage={teacherPage} />
+              {teacherPage === "course" && <CoursePage />}
+              {teacherPage === "modules" && <TeacherModulesPage />}
+              {teacherPage === "kanban" && <TeacherKanbanPage />}
+              {teacherPage === "tasks" && <TasksPage />}
+              {teacherPage === "students" && <StudentsPage />}
+            </>
           ) : (
             <>
               <StudentSidebar activePage={studentPage} />

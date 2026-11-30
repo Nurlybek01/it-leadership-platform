@@ -10,15 +10,15 @@ import {
   mediaSrc,
   type Attachment,
   type LectureModule,
-} from "../../../entities/module/model/lecture";
-import { VideoPlayer } from "../../../entities/module/ui/VideoPlayer";
-import { api, uploadFile } from "../../../shared/api/client";
-import { useApiData } from "../../../shared/lib/useApiData";
-import { Icon } from "../../../shared/ui/Icon";
+} from "../../../../entities/module/model/lecture";
+import { VideoPlayer } from "../../../../entities/module/ui/VideoPlayer";
+import { api, uploadFile } from "../../../../shared/api/client";
+import { useApiData } from "../../../../shared/lib/useApiData";
+import { Icon } from "../../../../shared/ui/Icon";
 
 // react-markdown подгружается только при открытии предпросмотра.
 const Markdown = lazy(() =>
-  import("../../../shared/ui/Markdown").then((m) => ({ default: m.Markdown })),
+  import("../../../../shared/ui/Markdown").then((m) => ({ default: m.Markdown })),
 );
 
 const inputClass =
