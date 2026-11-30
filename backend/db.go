@@ -116,6 +116,8 @@ create table if not exists student_team_members (
 );
 create index if not exists student_team_members_user_idx
   on student_team_members (user_id);
+alter table student_teams
+  add column if not exists leader_id uuid references users(id) on delete set null;
 
 alter table chat_messages
   add column if not exists team_id uuid references student_teams(id) on delete cascade;

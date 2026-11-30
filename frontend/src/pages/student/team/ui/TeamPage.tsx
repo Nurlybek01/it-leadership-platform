@@ -8,6 +8,7 @@ type StudentTeam = {
   id: string;
   name: string;
   createdAt: string;
+  leaderId?: string;
   members: TeamMember[];
 };
 
@@ -15,19 +16,13 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "неизвестная ошибка";
 }
 
-export function TeamPage({
-  user,
-  onUserUpdated,
-}: {
-  user: User;
-  onUserUpdated: (user: User) => void;
-}) {
+export function TeamPage({ user }: { user: User }) {
   const [teams, setTeams] = useState<StudentTeam[]>([]);
   const [teamName, setTeamName] = useState("");
   const [email, setEmail] = useState("");
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [error, setError] = useState("");
-  const [assignmentError, setAssignmentError] = useState("");
+  const [leaderError, setLeaderError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -43,17 +38,6 @@ export function TeamPage({
 
   useEffect(() => {
     let isActive = true;
-    api<User>("/api/me")
-      .then((currentUser) => {
-        if (isActive) onUserUpdated(currentUser);
-      })
-      .catch((requestError: unknown) => {
-        if (isActive) {
-          setAssignmentError(
-            `Не удалось обновить учебную группу: ${errorMessage(requestError)}`,
-          );
-        }
-      });
     api<StudentTeam[]>("/api/teams")
       .then((data) => {
         if (isActive) setTeams(data);
@@ -68,7 +52,7 @@ export function TeamPage({
     return () => {
       isActive = false;
     };
-  }, [onUserUpdated]);
+  }, []);
 
   const addMember = async () => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -100,6 +84,19 @@ export function TeamPage({
       setError(`Не удалось найти студента: ${errorMessage(requestError)}`);
     } finally {
       setIsLookingUp(false);
+    }
+  };
+
+  const assignLeader = async (teamId: string, userId: string) => {
+    setLeaderError("");
+    try {
+      await api(`/api/teams/${teamId}/leader`, {
+        method: "PUT",
+        body: { userId },
+      });
+      await loadTeams();
+    } catch (requestError) {
+      setLeaderError(`Не удалось назначить лидера: ${errorMessage(requestError)}`);
     }
   };
 
@@ -140,23 +137,11 @@ export function TeamPage({
         Команды
       </h1>
       <p className="mt-2 text-body-md text-ink-500">
-        Создайте команду до 5 человек, включая вас. Приглашать можно студентов
-        из вашей учебной группы; участвовать можно в нескольких командах.
+        Создайте команду до 5 человек, включая вас. Приглашать можно любых
+        студентов платформы, независимо от учебной группы; участвовать можно в
+        нескольких командах. Участники сами выбирают лидера команды — его видит
+        преподаватель.
       </p>
-      <p className="mt-2 text-body-sm text-ink-500">
-        Учебная группа: {user.studyGroup || "не назначена"}
-      </p>
-      {assignmentError && (
-        <p className="mt-3 rounded-lg bg-red-50 p-3 text-body-sm text-red-700" role="alert">
-          {assignmentError}
-        </p>
-      )}
-      {!user.studyGroup && (
-        <p className="mt-4 rounded-lg bg-amber-50 p-4 text-body-sm text-amber-800">
-          Создание команд станет доступно после того, как преподаватель назначит
-          вас в учебную группу.
-        </p>
-      )}
 
       {(
         <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -181,7 +166,6 @@ export function TeamPage({
               onChange={(event) => setTeamName(event.target.value)}
               placeholder="Например, Команда проекта"
               required
-              disabled={!user.studyGroup}
               value={teamName}
             />
 
@@ -189,14 +173,13 @@ export function TeamPage({
               className="mt-5 block text-body-sm font-semibold text-ink-700"
               htmlFor="student-team-member-email"
             >
-              Добавить одногруппника по email
+              Добавить участника по email
             </label>
             <div className="mt-2 flex gap-2">
               <input
                 autoComplete="email"
                 className="min-w-0 flex-1 rounded-lg border border-(--color-border) px-3 py-2.5 text-body-sm text-ink-900 outline-none focus:border-brand-500"
                 id="student-team-member-email"
-                disabled={!user.studyGroup}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="student@example.com"
                 type="email"
@@ -204,7 +187,7 @@ export function TeamPage({
               />
               <button
                 className="rounded-lg border border-brand-200 px-4 py-2 text-body-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={!user.studyGroup || isLookingUp || members.length >= 4}
+                disabled={isLookingUp || members.length >= 4}
                 onClick={() => void addMember()}
                 type="button"
               >
@@ -260,12 +243,7 @@ export function TeamPage({
 
             <button
               className="mt-6 w-full rounded-lg bg-brand-600 px-4 py-3 text-body-sm font-bold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={
-                !user.studyGroup ||
-                isCreating ||
-                isLookingUp ||
-                !teamName.trim()
-              }
+              disabled={isCreating || isLookingUp || !teamName.trim()}
               type="submit"
             >
               {isCreating ? "Создание…" : "Создать команду"}
@@ -281,6 +259,11 @@ export function TeamPage({
                 {teams.length}
               </span>
             </div>
+            {leaderError && (
+              <p className="mt-4 rounded-lg bg-red-50 p-3 text-body-sm text-red-700" role="alert">
+                {leaderError}
+              </p>
+            )}
             {isLoading ? (
               <p className="mt-5 text-body-sm text-ink-500">
                 Загружаем команды…
@@ -300,6 +283,11 @@ export function TeamPage({
                     <p className="mt-1 text-body-xs text-ink-500">
                       Участников: {team.members.length}
                     </p>
+                    {!team.leaderId && (
+                      <p className="mt-2 rounded-lg bg-amber-50 p-2.5 text-body-xs text-amber-800">
+                        Лидер не назначен — выберите одного из участников.
+                      </p>
+                    )}
                     <ul className="mt-3 space-y-2">
                       {team.members.map((member) => (
                         <li
@@ -321,6 +309,19 @@ export function TeamPage({
                               {member.email}
                             </span>
                           </span>
+                          {member.id === team.leaderId ? (
+                            <span className="ml-auto shrink-0 rounded-full bg-brand-600 px-2.5 py-1 text-[10px] font-bold text-white">
+                              Лидер
+                            </span>
+                          ) : (
+                            <button
+                              className="ml-auto shrink-0 rounded-md border border-brand-200 px-2.5 py-1 text-[11px] font-semibold text-brand-700 transition hover:bg-brand-50"
+                              onClick={() => void assignLeader(team.id, member.id)}
+                              type="button"
+                            >
+                              Назначить лидером
+                            </button>
+                          )}
                         </li>
                       ))}
                     </ul>

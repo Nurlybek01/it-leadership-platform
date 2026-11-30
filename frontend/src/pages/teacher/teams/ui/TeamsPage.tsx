@@ -7,6 +7,7 @@ type Team = {
   id: string;
   name: string;
   createdAt: string;
+  leaderId?: string;
   members: { id: string; name: string; email: string }[];
 };
 
@@ -103,6 +104,17 @@ function TeamsPanel({
                   <p className="mt-1 text-body-xs text-ink-500">
                     Участников: {team.members.length}
                   </p>
+                  {team.leaderId ? (
+                    <p className="mt-1 text-body-xs font-semibold text-brand-700">
+                      Лидер:{" "}
+                      {team.members.find((m) => m.id === team.leaderId)?.name ??
+                        "—"}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-body-xs font-semibold text-amber-700">
+                      Лидер не назначен
+                    </p>
+                  )}
                 </div>
                 <button
                   className="shrink-0 rounded-lg border border-brand-200 px-3 py-2 text-body-xs font-bold text-brand-700 transition hover:bg-brand-50"
@@ -129,6 +141,11 @@ function TeamsPanel({
                         {member.email}
                       </span>
                     </span>
+                    {member.id === team.leaderId && (
+                      <span className="ml-auto shrink-0 rounded-full bg-brand-600 px-2.5 py-1 text-[10px] font-bold text-white">
+                        Лидер
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

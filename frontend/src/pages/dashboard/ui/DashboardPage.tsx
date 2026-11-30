@@ -139,9 +139,7 @@ export function DashboardPage({ path }: { path: string }) {
                 )}
                 {studentPage === "projects" && <ProjectsPage />}
                 {studentPage === "kanban" && <KanbanPage />}
-                {studentPage === "team" && (
-                  <TeamPage user={auth.user} onUserUpdated={auth.setUser} />
-                )}
+                {studentPage === "team" && <TeamPage user={auth.user} />}
                 {studentPage === "chat" && <ChatPanel user={auth.user} />}
                 {studentPage === "achievements" && <AchievementsPage />}
                 {studentPage === "profile" && (

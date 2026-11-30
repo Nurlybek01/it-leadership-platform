@@ -41,6 +41,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/students/lookup", student(a.lookupStudent))
 	mux.Handle("GET /api/teams", student(a.listTeams))
 	mux.Handle("POST /api/teams", student(a.createTeam))
+	mux.Handle("PUT /api/teams/{id}/leader", student(a.setTeamLeader))
 	mux.Handle("GET /api/groups", student(a.listTeams))
 	mux.Handle("POST /api/groups", student(a.createTeam))
 	a.registerModuleRoutes(mux)

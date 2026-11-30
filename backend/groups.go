@@ -16,7 +16,7 @@ const maxTeamSize = 5 // включая создателя
 var (
 	errDuplicateStudentIDs = errors.New("список студентов содержит пустые или повторяющиеся идентификаторы")
 	errInvalidStudentIDs   = errors.New("один или несколько выбранных аккаунтов не являются студентами")
-	ErrStudentNotAssigned  = errors.New("студент не назначен в учебную группу")
+	errLeaderNotMember     = errors.New("лидером может быть только участник команды")
 )
 
 type GroupMember struct {
@@ -29,6 +29,7 @@ type Group struct {
 	ID        string        `json:"id"`
 	Name      string        `json:"name"`
 	CreatedAt time.Time     `json:"createdAt"`
+	LeaderID  string        `json:"leaderId,omitempty"` // только у команд
 	Members   []GroupMember `json:"members"`
 }
 
@@ -37,13 +38,7 @@ func (s *Store) StudentByEmail(ctx context.Context, email, userID string) (User,
 		`select `+userCols+` from users
 		 where lower(email) = lower($1)
 		   and role = 'student'
-		   and users.id::text <> $2
-		   and exists (
-		     select 1
-		     from study_group_members mine
-		     join study_group_members theirs on theirs.group_id = mine.group_id
-		     where mine.user_id::text = $2 and theirs.user_id = users.id
-		   )`, email, userID))
+		   and users.id::text <> $2`, email, userID))
 }
 
 func (s *Store) StudentsByEmails(ctx context.Context, emails []string) ([]User, error) {
@@ -84,45 +79,7 @@ func (s *Store) StudentsByIDs(ctx context.Context, ids []string) ([]User, error)
 	return users, rows.Err()
 }
 
-func (s *Store) StudentsInSameStudyGroup(ctx context.Context, userID string, ids []string) ([]User, error) {
-	rows, err := s.pool.Query(ctx,
-		`select `+userCols+` from users
-		 where id::text = any($1)
-		   and role = 'student'
-		   and exists (
-		     select 1
-		     from study_group_members mine
-		     join study_group_members theirs on theirs.group_id = mine.group_id
-		     where mine.user_id::text = $2 and theirs.user_id = users.id
-		   )
-		 order by name, id`, ids, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	users := []User{}
-	for rows.Next() {
-		u, err := scanUser(rows)
-		if err != nil {
-			return nil, err
-		}
-		users = append(users, u)
-	}
-	return users, rows.Err()
-}
-
 func (s *Store) CreateTeam(ctx context.Context, name, ownerID string, memberIDs []string) (string, error) {
-	var hasStudyGroup bool
-	if err := s.pool.QueryRow(ctx,
-		`select exists (select 1 from study_group_members where user_id::text = $1)`,
-		ownerID,
-	).Scan(&hasStudyGroup); err != nil {
-		return "", err
-	}
-	if !hasStudyGroup {
-		return "", ErrStudentNotAssigned
-	}
-
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return "", err
@@ -158,7 +115,7 @@ func (s *Store) groupsWithMembers(ctx context.Context, query string, args ...any
 		var g Group
 		var m GroupMember
 		if err := rows.Scan(
-			&g.ID, &g.Name, &g.CreatedAt, &m.ID, &m.Name, &m.Email,
+			&g.ID, &g.Name, &g.CreatedAt, &g.LeaderID, &m.ID, &m.Name, &m.Email,
 		); err != nil {
 			return nil, err
 		}
@@ -178,7 +135,7 @@ func (s *Store) groupsWithMembers(ctx context.Context, query string, args ...any
 
 func (s *Store) TeamsForUser(ctx context.Context, userID string) ([]Group, error) {
 	return s.groupsWithMembers(ctx, `
-		select t.id::text, t.name, t.created_at,
+		select t.id::text, t.name, t.created_at, coalesce(t.leader_id::text, ''),
 		       coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(lower(u.email), '')
 		from student_teams t
 		left join student_team_members m on m.team_id = t.id
@@ -192,7 +149,7 @@ func (s *Store) TeamsForUser(ctx context.Context, userID string) ([]Group, error
 
 func (s *Store) TeamsForTeacher(ctx context.Context) ([]Group, error) {
 	return s.groupsWithMembers(ctx, `
-		select t.id::text, t.name, t.created_at,
+		select t.id::text, t.name, t.created_at, coalesce(t.leader_id::text, ''),
 		       coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(lower(u.email), '')
 		from student_teams t
 		left join student_team_members m on m.team_id = t.id
@@ -202,7 +159,7 @@ func (s *Store) TeamsForTeacher(ctx context.Context) ([]Group, error) {
 
 func (s *Store) StudyGroupsForTeacher(ctx context.Context, teacherID string) ([]Group, error) {
 	return s.groupsWithMembers(ctx, `
-		select g.id::text, g.name, g.created_at,
+		select g.id::text, g.name, g.created_at, '',
 		       coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(lower(u.email), '')
 		from study_groups g
 		left join study_group_members m on m.group_id = g.id
@@ -300,7 +257,7 @@ func (a *API) lookupStudent(w http.ResponseWriter, r *http.Request) {
 	email := strings.TrimSpace(r.URL.Query().Get("email"))
 	u, err := a.store.StudentByEmail(r.Context(), email, me.ID)
 	if errors.Is(err, ErrNotFound) {
-		writeError(w, http.StatusNotFound, "студент не найден в вашей учебной группе")
+		writeError(w, http.StatusNotFound, "студент с таким email не найден")
 		return
 	}
 	if err != nil {
@@ -367,29 +324,12 @@ func (a *API) createTeam(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "один или несколько адресов не принадлежат аккаунтам студентов")
 			return
 		}
-		requestedIDs := make([]string, 0, len(found))
 		for _, student := range found {
-			requestedIDs = append(requestedIDs, student.ID)
-		}
-		classmates, err := a.store.StudentsInSameStudyGroup(r.Context(), me.ID, requestedIDs)
-		if err != nil {
-			serverError(w, err)
-			return
-		}
-		if len(classmates) != len(requestedIDs) {
-			writeError(w, http.StatusBadRequest, "в команду можно добавить только студентов из вашей учебной группы")
-			return
-		}
-		for _, student := range classmates {
 			ids = append(ids, student.ID)
 		}
 	}
 
 	id, err := a.store.CreateTeam(r.Context(), name, me.ID, ids)
-	if errors.Is(err, ErrStudentNotAssigned) {
-		writeError(w, http.StatusForbidden, "создать команду можно после назначения в учебную группу")
-		return
-	}
 	if err != nil {
 		serverError(w, err)
 		return
@@ -538,5 +478,53 @@ func writeStudyGroupStudentError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error())
 	default:
 		serverError(w, err)
+	}
+}
+
+// SetTeamLeader назначает лидера. Менять может любой участник команды; лидером
+// становится только участник той же команды. Для чужой команды — ErrNotFound.
+func (s *Store) SetTeamLeader(ctx context.Context, teamID, requesterID, leaderID string) error {
+	var teamExists, requesterIn, leaderIn bool
+	if err := s.pool.QueryRow(ctx, `
+		select exists (select 1 from student_teams where id::text = $1),
+		       exists (select 1 from student_team_members where team_id::text = $1 and user_id::text = $2),
+		       exists (select 1 from student_team_members where team_id::text = $1 and user_id::text = $3)`,
+		teamID, requesterID, leaderID,
+	).Scan(&teamExists, &requesterIn, &leaderIn); err != nil {
+		return err
+	}
+	if !teamExists || !requesterIn {
+		return ErrNotFound
+	}
+	if !leaderIn {
+		return errLeaderNotMember
+	}
+	_, err := s.pool.Exec(ctx,
+		`update student_teams set leader_id = $2 where id::text = $1`, teamID, leaderID)
+	return err
+}
+
+func (a *API) setTeamLeader(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		UserID string `json:"userId"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	userID := strings.TrimSpace(req.UserID)
+	if userID == "" {
+		writeError(w, http.StatusBadRequest, "укажите участника")
+		return
+	}
+	err := a.store.SetTeamLeader(r.Context(), r.PathValue("id"), userFromContext(r.Context()).ID, userID)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		writeError(w, http.StatusNotFound, "команда не найдена")
+	case errors.Is(err, errLeaderNotMember):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case err != nil:
+		serverError(w, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
