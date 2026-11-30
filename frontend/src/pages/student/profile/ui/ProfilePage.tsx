@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "../../../../entities/user/model/types";
 import { directionLabels } from "../../../../entities/user/model/directions";
@@ -34,12 +34,31 @@ export function ProfilePage({
 }) {
   const [name, setName] = useState(user.name);
   const [nickname, setNickname] = useState(user.nickname);
-  const [studyGroup, setStudyGroup] = useState(user.studyGroup);
   const [direction, setDirection] = useState(user.direction);
   const [bio, setBio] = useState(user.bio);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    let isActive = true;
+    api<User>("/api/me")
+      .then((currentUser) => {
+        if (isActive) onSaved(currentUser);
+      })
+      .catch((requestError: unknown) => {
+        if (isActive) {
+          setError(
+            requestError instanceof Error
+              ? `Не удалось обновить профиль: ${requestError.message}`
+              : "Не удалось обновить профиль.",
+          );
+        }
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [onSaved]);
 
   const earned = getEarnedBadges();
   const totalXp = getTotalXp();
@@ -60,7 +79,7 @@ export function ProfilePage({
     try {
       const updated = await api<User>("/api/me/profile", {
         method: "PUT",
-        body: { name, nickname, studyGroup, direction, bio },
+        body: { name, nickname, direction, bio },
       });
       onSaved(updated);
       setSaved(true);
@@ -103,7 +122,7 @@ export function ProfilePage({
             {user.direction
               ? (directionLabels[user.direction] ?? user.direction)
               : "Направление не выбрано"}
-            {user.studyGroup && ` · ${user.studyGroup}`}
+            {` · Учебная группа: ${user.studyGroup || "не назначена"}`}
           </p>
           <div className="mt-4 flex items-center gap-3">
             <span className="shrink-0 rounded-full bg-brand-600 px-3 py-1 text-body-xs font-bold text-white">
@@ -161,16 +180,15 @@ export function ProfilePage({
                 onChange={field(setNickname)}
               />
             </label>
-            <label className={labelClass}>
-              Группа
-              <input
-                className={inputClass}
-                maxLength={30}
-                placeholder="например, ИС-21"
-                value={studyGroup}
-                onChange={field(setStudyGroup)}
-              />
-            </label>
+            <div>
+              <span className={labelClass}>Учебная группа</span>
+              <p
+                className={`${inputClass} min-h-10 bg-ink-50 text-ink-600`}
+                aria-live="polite"
+              >
+                {user.studyGroup || "Не назначена"}
+              </p>
+            </div>
           </div>
 
           <label className={`mt-5 ${labelClass}`}>

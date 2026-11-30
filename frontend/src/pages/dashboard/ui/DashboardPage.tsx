@@ -9,6 +9,7 @@ import { ProjectsPage } from "../../student/projects/ui/ProjectsPage";
 import { KanbanPage } from "../../student/kanban/ui/KanbanPage";
 import { ProfilePage } from "../../student/profile/ui/ProfilePage";
 import { TeamPage } from "../../student/team/ui/TeamPage";
+import { ChatPanel } from "../../../widgets/chat/ui/ChatPanel";
 import { getStudentPage, profilePath } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
 import { TeacherOverview } from "../../../widgets/teacher-dashboard/ui/TeacherOverview";
@@ -17,6 +18,9 @@ import { CoursePage } from "../../teacher/course/ui/CoursePage";
 import { KanbanPage as TeacherKanbanPage } from "../../teacher/kanban/ui/KanbanPage";
 import { ModulesPage as TeacherModulesPage } from "../../teacher/modules/ui/ModulesPage";
 import { StudentsPage } from "../../teacher/students/ui/StudentsPage";
+import { GroupsPage } from "../../teacher/groups/ui/GroupsPage";
+import { TeamsPage } from "../../teacher/teams/ui/TeamsPage";
+import { ChatPage as TeacherChatPage } from "../../teacher/chat/ui/ChatPage";
 import { TasksPage } from "../../teacher/tasks/ui/TasksPage";
 import { getTeacherPage } from "../../teacher/model/routes";
 
@@ -113,6 +117,9 @@ export function DashboardPage({ path }: { path: string }) {
               {teacherPage === "kanban" && <TeacherKanbanPage />}
               {teacherPage === "tasks" && <TasksPage />}
               {teacherPage === "students" && <StudentsPage />}
+              {teacherPage === "groups" && <GroupsPage />}
+              {teacherPage === "teams" && <TeamsPage />}
+              {teacherPage === "chat" && <TeacherChatPage user={auth.user} />}
             </>
           ) : (
             <>
@@ -132,7 +139,10 @@ export function DashboardPage({ path }: { path: string }) {
                 )}
                 {studentPage === "projects" && <ProjectsPage />}
                 {studentPage === "kanban" && <KanbanPage />}
-                {studentPage === "team" && <TeamPage user={auth.user} />}
+                {studentPage === "team" && (
+                  <TeamPage user={auth.user} onUserUpdated={auth.setUser} />
+                )}
+                {studentPage === "chat" && <ChatPanel user={auth.user} />}
                 {studentPage === "achievements" && <AchievementsPage />}
                 {studentPage === "profile" && (
                   <ProfilePage user={auth.user} onSaved={auth.setUser} />

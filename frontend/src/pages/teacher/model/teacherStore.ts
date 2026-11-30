@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { api } from "../../../shared/api/client";
 
 export type Course = {
   title: string;
@@ -16,10 +17,13 @@ export type Task = {
 };
 
 export type Student = {
+  id: string;
   name: string;
   email: string;
-  progress: number;
-  github: string | null;
+  studyGroup: string;
+  direction: string;
+  groupId?: string;
+  groupName?: string;
 };
 
 const initialCourse: Course = {
@@ -56,47 +60,26 @@ const initialTasks: Task[] = [
   },
 ];
 
-export const students: Student[] = [
-  {
-    name: "Айдана Сапарова",
-    email: "aidana.saparova@student.tou.edu.kz",
-    progress: 92,
-    github: "aidana-s",
-  },
-  {
-    name: "Марат Нурланов",
-    email: "marat.nurlanov@student.tou.edu.kz",
-    progress: 81,
-    github: "marat-n",
-  },
-  {
-    name: "Алина Ким",
-    email: "alina.kim@student.tou.edu.kz",
-    progress: 68,
-    github: null,
-  },
-  {
-    name: "Данияр Ахметов",
-    email: "daniyar.akhmetov@student.tou.edu.kz",
-    progress: 54,
-    github: "daniyar-a",
-  },
-  {
-    name: "София Ермекова",
-    email: "sofia.ermekova@student.tou.edu.kz",
-    progress: 41,
-    github: null,
-  },
-];
-
 // Моковые данные курса. Живут на уровне модуля, чтобы переживать переходы между
 // страницами кабинета; позже заменятся ответами API.
-type State = { course: Course; tasks: Task[]; taskFormOpen: boolean };
+type State = {
+  course: Course;
+  tasks: Task[];
+  taskFormOpen: boolean;
+  students: Student[];
+  studentsError: string;
+  studentsLoading: boolean; // true, пока список не загружен в первый раз
+  chatTeamId: string | null;
+};
 
 let state: State = {
   course: initialCourse,
   tasks: initialTasks,
   taskFormOpen: false,
+  students: [],
+  studentsError: "",
+  studentsLoading: true,
+  chatTeamId: null,
 };
 const listeners = new Set<() => void>();
 
@@ -114,7 +97,37 @@ export const teacherActions = {
     }),
   openTaskForm: () => update({ taskFormOpen: true }),
   closeTaskForm: () => update({ taskFormOpen: false }),
+  selectChatTeam: (chatTeamId: string | null) => update({ chatTeamId }),
+  loadStudents,
 };
+
+let studentsRequest: Promise<void> | null = null;
+
+// Список студентов общий для обзора и вкладок. Повторные вызовы не плодят запросы,
+// а «Загрузка…» показывается только до первой успешной загрузки.
+function loadStudents(): Promise<void> {
+  studentsRequest ??= api<Student[]>("/api/students")
+    .then((students) => update({ students, studentsError: "", studentsLoading: false }))
+    .catch((error: unknown) =>
+      update({
+        studentsError: error instanceof Error ? error.message : "неизвестная ошибка",
+        studentsLoading: false,
+      }),
+    )
+    .finally(() => {
+      studentsRequest = null;
+    });
+  return studentsRequest;
+}
+
+// Подгружает студентов при монтировании и возвращает актуальное состояние.
+export function useTeacherStudents() {
+  useEffect(() => {
+    void loadStudents();
+  }, []);
+  const { students, studentsError, studentsLoading } = useTeacherState();
+  return { students, studentsError, studentsLoading, refresh: loadStudents };
+}
 
 export function useTeacherState() {
   return useSyncExternalStore(

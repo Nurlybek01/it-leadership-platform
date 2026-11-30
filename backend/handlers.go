@@ -24,11 +24,25 @@ func (a *API) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", a.login)
 	mux.Handle("GET /api/me", a.requireAuth(http.HandlerFunc(a.me)))
 	mux.Handle("GET /api/students", a.requireAuth(requireRole(RoleTeacher, http.HandlerFunc(a.listStudents))))
+	teacher := func(h http.HandlerFunc) http.Handler { return a.requireAuth(requireRole(RoleTeacher, h)) }
+	mux.Handle("GET /api/teacher/study-groups", teacher(a.listTeacherStudyGroups))
+	mux.Handle("POST /api/teacher/study-groups", teacher(a.createStudyGroup))
+	mux.Handle("PUT /api/teacher/study-groups/{id}", teacher(a.updateStudyGroup))
+	mux.Handle("DELETE /api/teacher/study-groups/{id}", teacher(a.deleteStudyGroup))
+	mux.Handle("GET /api/teacher/teams", teacher(a.listTeacherTeams))
+	mux.Handle("GET /api/teacher/groups", teacher(a.listTeacherStudyGroups))
+	mux.Handle("POST /api/teacher/groups", teacher(a.createStudyGroup))
+	mux.Handle("PUT /api/teacher/groups/{id}", teacher(a.updateStudyGroup))
+	mux.Handle("DELETE /api/teacher/groups/{id}", teacher(a.deleteStudyGroup))
+	mux.Handle("GET /api/chat/messages", a.requireAuth(http.HandlerFunc(a.listChatMessages)))
+	mux.Handle("POST /api/chat/messages", a.requireAuth(http.HandlerFunc(a.createChatMessage)))
 	student := func(h http.HandlerFunc) http.Handler { return a.requireAuth(requireRole(RoleStudent, h)) }
 	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
 	mux.Handle("GET /api/students/lookup", student(a.lookupStudent))
-	mux.Handle("GET /api/groups", student(a.listGroups))
-	mux.Handle("POST /api/groups", student(a.createGroup))
+	mux.Handle("GET /api/teams", student(a.listTeams))
+	mux.Handle("POST /api/teams", student(a.createTeam))
+	mux.Handle("GET /api/groups", student(a.listTeams))
+	mux.Handle("POST /api/groups", student(a.createTeam))
 	a.registerModuleRoutes(mux)
 	return a.cors(mux)
 }
@@ -106,7 +120,7 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listStudents(w http.ResponseWriter, r *http.Request) {
-	students, err := a.store.ListByRole(r.Context(), RoleStudent)
+	students, err := a.store.ListStudents(r.Context())
 	if err != nil {
 		serverError(w, err)
 		return

@@ -3,10 +3,12 @@ import { Icon } from "../../../shared/ui/Icon";
 import {
   teacherActions,
   useTeacherState,
+  useTeacherStudents,
 } from "../../../pages/teacher/model/teacherStore";
 
 export function TeacherOverview({ name }: { name: string }) {
   const { course, tasks } = useTeacherState();
+  const { students, studentsLoading } = useTeacherStudents();
 
   return (
     <>
@@ -47,13 +49,17 @@ export function TeacherOverview({ name }: { name: string }) {
             </p>
           </div>
           <span className="w-fit rounded-pill bg-white/15 px-3 py-1.5 text-body-xs font-bold">
-            32 студента
+            {studentsLoading ? "Загрузка…" : `Студентов: ${students.length}`}
           </span>
         </div>
       </section>
 
       <section className="mt-8 grid gap-4 md:grid-cols-3">
-        <Stat value="32" label="Студента на курсе" color="bg-brand-500" />
+        <Stat
+          value={studentsLoading ? "…" : String(students.length)}
+          label="Студентов"
+          color="bg-brand-500"
+        />
         <Stat value="78%" label="Средний прогресс" color="bg-accent-500" />
         <Stat
           value={String(

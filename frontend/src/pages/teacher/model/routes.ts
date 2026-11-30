@@ -4,6 +4,9 @@ export const teacherPages = [
   { id: "kanban", label: "Kanban", path: "/dashboard/kanban" },
   { id: "tasks", label: "Задания и лабораторные", path: "/dashboard/tasks" },
   { id: "students", label: "Студенты", path: "/dashboard/students" },
+  { id: "groups", label: "Учебные группы", path: "/dashboard/groups" },
+  { id: "teams", label: "Команды", path: "/dashboard/teams" },
+  { id: "chat", label: "Чат", path: "/dashboard/chat" },
 ] as const satisfies readonly { id: string; label: string; path: string }[];
 
 export type TeacherPage = (typeof teacherPages)[number]["id"];
