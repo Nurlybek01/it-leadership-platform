@@ -259,7 +259,7 @@ export function TeamPage({ user }: { user: User }) {
                   >
                     <h3 className="font-semibold text-ink-900">{group.name}</h3>
                     <p className="mt-1 text-body-xs text-ink-500">
-                      {group.members.length} из 5 участников
+                      Участников: {group.members.length}
                     </p>
                     <ul className="mt-3 space-y-2">
                       {group.members.map((member) => (

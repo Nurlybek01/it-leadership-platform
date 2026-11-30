@@ -24,6 +24,11 @@ func (a *API) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", a.login)
 	mux.Handle("GET /api/me", a.requireAuth(http.HandlerFunc(a.me)))
 	mux.Handle("GET /api/students", a.requireAuth(requireRole(RoleTeacher, http.HandlerFunc(a.listStudents))))
+	teacher := func(h http.HandlerFunc) http.Handler { return a.requireAuth(requireRole(RoleTeacher, h)) }
+	mux.Handle("GET /api/teacher/groups", teacher(a.listTeacherGroups))
+	mux.Handle("POST /api/teacher/groups", teacher(a.createTeacherGroup))
+	mux.Handle("PUT /api/teacher/groups/{id}", teacher(a.updateTeacherGroup))
+	mux.Handle("DELETE /api/teacher/groups/{id}", teacher(a.deleteTeacherGroup))
 	student := func(h http.HandlerFunc) http.Handler { return a.requireAuth(requireRole(RoleStudent, h)) }
 	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
 	mux.Handle("GET /api/students/lookup", student(a.lookupStudent))
@@ -106,7 +111,7 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listStudents(w http.ResponseWriter, r *http.Request) {
-	students, err := a.store.ListByRole(r.Context(), RoleStudent)
+	students, err := a.store.ListStudents(r.Context())
 	if err != nil {
 		serverError(w, err)
 		return

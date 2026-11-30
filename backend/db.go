@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -25,6 +27,8 @@ type User struct {
 	Bio          string `json:"bio"`
 	StudyGroup   string `json:"studyGroup"`
 	Direction    string `json:"direction"`
+	GroupID      string `json:"groupId,omitempty"`
+	GroupName    string `json:"groupName,omitempty"`
 	PasswordHash string `json:"-"`
 }
 
@@ -32,8 +36,9 @@ type User struct {
 const userCols = `id, name, email, role, nickname, bio, study_group, direction, password_hash`
 
 var (
-	ErrEmailTaken = errors.New("email уже зарегистрирован")
-	ErrNotFound   = errors.New("не найдено")
+	ErrEmailTaken            = errors.New("email уже зарегистрирован")
+	ErrNotFound              = errors.New("не найдено")
+	ErrStudentAlreadyGrouped = errors.New("один или несколько студентов уже состоят в другой группе")
 )
 
 const schema = `
@@ -81,6 +86,10 @@ func openStore(ctx context.Context, url string) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
+	if err := ensureSingleGroupMembership(ctx, pool); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	s := &Store{pool: pool}
 	if err := s.seedModules(ctx); err != nil {
 		pool.Close()
@@ -90,6 +99,53 @@ func openStore(ctx context.Context, url string) (*Store, error) {
 }
 
 func (s *Store) Close() { s.pool.Close() }
+
+func ensureSingleGroupMembership(ctx context.Context, pool *pgxpool.Pool) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx, `lock table student_group_members in share row exclusive mode`); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `
+		select user_id::text, string_agg(group_id::text, ', ' order by group_id)
+		from student_group_members
+		group by user_id
+		having count(*) > 1
+		order by user_id`)
+	if err != nil {
+		return err
+	}
+	conflicts := []string{}
+	for rows.Next() {
+		var userID, groupIDs string
+		if err := rows.Scan(&userID, &groupIDs); err != nil {
+			rows.Close()
+			return err
+		}
+		conflicts = append(conflicts, fmt.Sprintf("user %s: groups %s", userID, groupIDs))
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	if len(conflicts) > 0 {
+		return fmt.Errorf(
+			"students already belong to multiple groups; resolve these memberships before startup: %s",
+			strings.Join(conflicts, "; "),
+		)
+	}
+	if _, err := tx.Exec(ctx, `
+		create unique index if not exists student_group_members_user_unique_idx
+		on student_group_members (user_id)`); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
 
 func (s *Store) CreateUser(ctx context.Context, name, email, hash string, role Role) (User, error) {
 	u := User{Name: name, Email: email, Role: role}
@@ -138,6 +194,33 @@ func (s *Store) ListByRole(ctx context.Context, role Role) ([]User, error) {
 		users = append(users, u)
 	}
 	return users, rows.Err()
+}
+
+func (s *Store) ListStudents(ctx context.Context) ([]User, error) {
+	rows, err := s.pool.Query(ctx, `
+		select u.id, u.name, u.email, u.role, u.nickname, u.bio, u.study_group,
+		       u.direction, u.password_hash, coalesce(m.group_id::text, ''), coalesce(g.name, '')
+		from users u
+		left join student_group_members m on m.user_id = u.id
+		left join student_groups g on g.id = m.group_id
+		where u.role = 'student'
+		order by lower(u.name), u.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	students := []User{}
+	for rows.Next() {
+		var u User
+		if err := rows.Scan(
+			&u.ID, &u.Name, &u.Email, &u.Role, &u.Nickname, &u.Bio, &u.StudyGroup,
+			&u.Direction, &u.PasswordHash, &u.GroupID, &u.GroupName,
+		); err != nil {
+			return nil, err
+		}
+		students = append(students, u)
+	}
+	return students, rows.Err()
 }
 
 type Profile struct {
