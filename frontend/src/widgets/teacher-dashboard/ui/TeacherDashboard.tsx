@@ -7,6 +7,7 @@ import { ChatPanel } from "../../chat/ui/ChatPanel";
 import { KanbanPanel } from "./KanbanPanel";
 import { ModulesPanel } from "./ModulesPanel";
 import { TeacherGroupsPanel } from "./TeacherGroupsPanel";
+import { TeacherTeamsPanel } from "./TeacherTeamsPanel";
 
 type Tab =
   | "course"
@@ -15,6 +16,7 @@ type Tab =
   | "tasks"
   | "students"
   | "groups"
+  | "teams"
   | "chat";
 
 type Course = {
@@ -82,12 +84,14 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "kanban", label: "Kanban" },
   { id: "tasks", label: "Задания и лабораторные" },
   { id: "students", label: "Студенты" },
-  { id: "groups", label: "Группы" },
+  { id: "groups", label: "Учебные группы" },
+  { id: "teams", label: "Команды" },
   { id: "chat", label: "Чат" },
 ];
 
 export function TeacherDashboard({ user }: { user: User }) {
   const [activeTab, setActiveTab] = useState<Tab>("course");
+  const [chatTeamId, setChatTeamId] = useState<string | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsError, setStudentsError] = useState("");
   const [areStudentsLoading, setAreStudentsLoading] = useState(true);
@@ -247,7 +251,17 @@ export function TeacherDashboard({ user }: { user: User }) {
           onStudentsChanged={refreshStudents}
         />
       )}
-      {activeTab === "chat" && <ChatPanel user={user} />}
+      {activeTab === "teams" && (
+        <TeacherTeamsPanel
+          onOpenChat={(teamId) => {
+            setChatTeamId(teamId);
+            setActiveTab("chat");
+          }}
+        />
+      )}
+      {activeTab === "chat" && (
+        <ChatPanel user={user} selectedTeamId={chatTeamId} />
+      )}
 
       {isCourseFormOpen && (
         <CourseForm
@@ -484,7 +498,7 @@ function StudentsPanel({
                     {student.studyGroup || "Не указана"}
                   </td>
                   <td className="py-4 text-body-sm text-ink-600">
-                    {student.groupName || "Не состоит"}
+                    {student.groupName || "Не назначена"}
                   </td>
                   <td className="py-4 text-body-sm text-ink-600">
                     {student.direction || "Не указано"}

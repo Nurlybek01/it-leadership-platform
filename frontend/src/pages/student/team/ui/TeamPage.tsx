@@ -3,42 +3,60 @@ import type { FormEvent } from "react";
 import type { User } from "../../../../entities/user/model/types";
 import { api } from "../../../../shared/api/client";
 
-type GroupMember = { id: string; name: string; email: string };
-type StudentGroup = {
+type TeamMember = { id: string; name: string; email: string };
+type StudentTeam = {
   id: string;
   name: string;
   createdAt: string;
-  members: GroupMember[];
+  members: TeamMember[];
 };
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "неизвестная ошибка";
 }
 
-export function TeamPage({ user }: { user: User }) {
-  const [groups, setGroups] = useState<StudentGroup[]>([]);
-  const [groupName, setGroupName] = useState("");
+export function TeamPage({
+  user,
+  onUserUpdated,
+}: {
+  user: User;
+  onUserUpdated: (user: User) => void;
+}) {
+  const [teams, setTeams] = useState<StudentTeam[]>([]);
+  const [teamName, setTeamName] = useState("");
   const [email, setEmail] = useState("");
-  const [members, setMembers] = useState<GroupMember[]>([]);
+  const [members, setMembers] = useState<TeamMember[]>([]);
   const [error, setError] = useState("");
+  const [assignmentError, setAssignmentError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
 
-  const loadGroups = useCallback(async () => {
+  const loadTeams = useCallback(async () => {
     try {
-      setGroups(await api<StudentGroup[]>("/api/groups"));
+      setTeams(await api<StudentTeam[]>("/api/teams"));
       setError("");
     } catch (requestError) {
-      setError(`Не удалось загрузить группы: ${errorMessage(requestError)}`);
+      setError(`Не удалось загрузить команды: ${errorMessage(requestError)}`);
     }
   }, []);
 
   useEffect(() => {
     let isActive = true;
-    api<StudentGroup[]>("/api/groups")
+    api<User>("/api/me")
+      .then((currentUser) => {
+        if (isActive) onUserUpdated(currentUser);
+      })
+      .catch((requestError: unknown) => {
+        if (isActive) {
+          setAssignmentError(
+            `Не удалось обновить учебную группу: ${errorMessage(requestError)}`,
+          );
+        }
+      });
+    api<StudentTeam[]>("/api/teams")
       .then((data) => {
-        if (isActive) setGroups(data);
+        if (isActive) setTeams(data);
       })
       .catch((requestError: unknown) => {
         if (isActive)
@@ -50,7 +68,7 @@ export function TeamPage({ user }: { user: User }) {
     return () => {
       isActive = false;
     };
-  }, []);
+  }, [onUserUpdated]);
 
   const addMember = async () => {
     const normalizedEmail = email.trim().toLowerCase();
@@ -73,7 +91,7 @@ export function TeamPage({ user }: { user: User }) {
     setIsLookingUp(true);
     setError("");
     try {
-      const found = await api<GroupMember>(
+      const found = await api<TeamMember>(
         `/api/students/lookup?email=${encodeURIComponent(normalizedEmail)}`,
       );
       setMembers((current) => [...current, found]);
@@ -85,23 +103,23 @@ export function TeamPage({ user }: { user: User }) {
     }
   };
 
-  const createGroup = async (event: FormEvent<HTMLFormElement>) => {
+  const createTeam = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsCreating(true);
     setError("");
     try {
-      await api("/api/groups", {
+      await api("/api/teams", {
         method: "POST",
         body: {
-          name: groupName.trim(),
+          name: teamName.trim(),
           memberEmails: members.map((member) => member.email),
         },
       });
-      setGroupName("");
+      setTeamName("");
       setMembers([]);
-      await loadGroups();
+      await loadTeams();
     } catch (requestError) {
-      setError(`Не удалось создать группу: ${errorMessage(requestError)}`);
+      setError(`Не удалось создать команду: ${errorMessage(requestError)}`);
     } finally {
       setIsCreating(false);
     }
@@ -119,50 +137,66 @@ export function TeamPage({ user }: { user: User }) {
         className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950"
         id="student-team-title"
       >
-        Команда
+        Команды
       </h1>
       <p className="mt-2 text-body-md text-ink-500">
-        Создайте группу и добавьте в неё студентов по email. В группе может быть
-        до 5 человек, включая вас.
+        Создайте команду до 5 человек, включая вас. Приглашать можно студентов
+        из вашей учебной группы; участвовать можно в нескольких командах.
       </p>
+      <p className="mt-2 text-body-sm text-ink-500">
+        Учебная группа: {user.studyGroup || "не назначена"}
+      </p>
+      {assignmentError && (
+        <p className="mt-3 rounded-lg bg-red-50 p-3 text-body-sm text-red-700" role="alert">
+          {assignmentError}
+        </p>
+      )}
+      {!user.studyGroup && (
+        <p className="mt-4 rounded-lg bg-amber-50 p-4 text-body-sm text-amber-800">
+          Создание команд станет доступно после того, как преподаватель назначит
+          вас в учебную группу.
+        </p>
+      )}
 
       {(
         <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <form
             className="rounded-xl border border-(--color-border) p-5 sm:p-6"
-            onSubmit={(event) => void createGroup(event)}
+            onSubmit={(event) => void createTeam(event)}
           >
             <h2 className="text-heading-md font-bold text-ink-900">
-              Новая группа
+              Новая команда
             </h2>
             <label
               className="mt-5 block text-body-sm font-semibold text-ink-700"
-              htmlFor="student-group-name"
+              htmlFor="student-team-name"
             >
-              Название группы
+              Название команды
             </label>
             <input
               autoComplete="off"
               className="mt-2 w-full rounded-lg border border-(--color-border) px-3 py-2.5 text-body-sm text-ink-900 outline-none focus:border-brand-500"
-              id="student-group-name"
+              id="student-team-name"
               maxLength={80}
-              onChange={(event) => setGroupName(event.target.value)}
+              onChange={(event) => setTeamName(event.target.value)}
               placeholder="Например, Команда проекта"
               required
-              value={groupName}
+              disabled={!user.studyGroup}
+              value={teamName}
             />
 
             <label
               className="mt-5 block text-body-sm font-semibold text-ink-700"
-              htmlFor="student-group-member-email"
+              htmlFor="student-team-member-email"
             >
-              Добавить студента по email
+              Добавить одногруппника по email
             </label>
             <div className="mt-2 flex gap-2">
               <input
                 autoComplete="email"
                 className="min-w-0 flex-1 rounded-lg border border-(--color-border) px-3 py-2.5 text-body-sm text-ink-900 outline-none focus:border-brand-500"
-                id="student-group-member-email"
+                id="student-team-member-email"
+                disabled={!user.studyGroup}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="student@example.com"
                 type="email"
@@ -170,7 +204,7 @@ export function TeamPage({ user }: { user: User }) {
               />
               <button
                 className="rounded-lg border border-brand-200 px-4 py-2 text-body-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={isLookingUp || members.length >= 4}
+                disabled={!user.studyGroup || isLookingUp || members.length >= 4}
                 onClick={() => void addMember()}
                 type="button"
               >
@@ -178,7 +212,7 @@ export function TeamPage({ user }: { user: User }) {
               </button>
             </div>
             <p className="mt-2 text-body-xs text-ink-500">
-              Мест занято: {members.length + 1} из 5 (вы — создатель группы).
+              Мест занято: {members.length + 1} из 5 (вы — создатель команды).
             </p>
 
             {members.length > 0 && (
@@ -226,43 +260,48 @@ export function TeamPage({ user }: { user: User }) {
 
             <button
               className="mt-6 w-full rounded-lg bg-brand-600 px-4 py-3 text-body-sm font-bold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={isCreating || isLookingUp || !groupName.trim()}
+              disabled={
+                !user.studyGroup ||
+                isCreating ||
+                isLookingUp ||
+                !teamName.trim()
+              }
               type="submit"
             >
-              {isCreating ? "Создание…" : "Создать группу"}
+              {isCreating ? "Создание…" : "Создать команду"}
             </button>
           </form>
 
           <div>
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-heading-md font-bold text-ink-900">
-                Мои группы
+                Мои команды
               </h2>
               <span className="rounded-full bg-brand-50 px-3 py-1 text-body-xs font-bold text-brand-700">
-                {groups.length}
+                {teams.length}
               </span>
             </div>
             {isLoading ? (
               <p className="mt-5 text-body-sm text-ink-500">
-                Загружаем группы…
+                Загружаем команды…
               </p>
-            ) : groups.length === 0 ? (
+            ) : teams.length === 0 ? (
               <p className="mt-5 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
-                Пока нет групп. Создайте первую — она появится здесь.
+                Пока нет команд. Создайте первую — она появится здесь.
               </p>
             ) : (
               <ul className="mt-4 space-y-3">
-                {groups.map((group) => (
+                {teams.map((team) => (
                   <li
                     className="rounded-xl border border-(--color-border) p-4"
-                    key={group.id}
+                    key={team.id}
                   >
-                    <h3 className="font-semibold text-ink-900">{group.name}</h3>
+                    <h3 className="font-semibold text-ink-900">{team.name}</h3>
                     <p className="mt-1 text-body-xs text-ink-500">
-                      Участников: {group.members.length}
+                      Участников: {team.members.length}
                     </p>
                     <ul className="mt-3 space-y-2">
-                      {group.members.map((member) => (
+                      {team.members.map((member) => (
                         <li
                           className="flex min-w-0 items-center gap-3 text-body-sm"
                           key={member.id}

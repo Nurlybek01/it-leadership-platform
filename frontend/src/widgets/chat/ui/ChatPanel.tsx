@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import type { User } from "../../../entities/user/model/types";
 import { api } from "../../../shared/api/client";
 
-type ChatGroup = {
+type ChatTeam = {
   id: string;
   name: string;
 };
@@ -26,9 +26,17 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "неизвестная ошибка";
 }
 
-export function ChatPanel({ user }: { user: User }) {
+export function ChatPanel({
+  user,
+  selectedTeamId = null,
+}: {
+  user: User;
+  selectedTeamId?: string | null;
+}) {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(
+    selectedTeamId,
+  );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [roomError, setRoomError] = useState("");
@@ -42,15 +50,15 @@ export function ChatPanel({ user }: { user: User }) {
     let isActive = true;
     const loadRooms = async () => {
       try {
-        const groups = await api<ChatGroup[]>(
-          user.role === "teacher" ? "/api/teacher/groups" : "/api/groups",
+        const teams = await api<ChatTeam[]>(
+          user.role === "teacher" ? "/api/teacher/teams" : "/api/teams",
         );
         if (isActive) {
           setRooms([
             { id: null, name: "Общий чат" },
-            ...groups.map((group) => ({
-              id: group.id,
-              name: `Команда: ${group.name}`,
+            ...teams.map((team) => ({
+              id: team.id,
+              name: `Команда: ${team.name}`,
             })),
           ]);
           setRoomError("");
@@ -74,7 +82,7 @@ export function ChatPanel({ user }: { user: User }) {
     rooms.find((room) => room.id === selectedRoomId) ?? rooms[0];
   const activeRoomId = activeRoom?.id ?? null;
   const messagesPath = activeRoomId
-    ? `/api/chat/messages?groupId=${encodeURIComponent(activeRoomId)}`
+    ? `/api/chat/messages?teamId=${encodeURIComponent(activeRoomId)}`
     : "/api/chat/messages";
 
   useEffect(() => {
@@ -125,7 +133,7 @@ export function ChatPanel({ user }: { user: User }) {
       const message = await api<ChatMessage>("/api/chat/messages", {
         method: "POST",
         body: {
-          ...(activeRoom.id ? { groupId: activeRoom.id } : {}),
+          ...(activeRoom.id ? { teamId: activeRoom.id } : {}),
           content,
         },
       });
@@ -196,7 +204,7 @@ export function ChatPanel({ user }: { user: User }) {
             </h2>
             <p className="mt-1 text-body-xs text-ink-500">
               {activeRoomId
-                ? "Сообщения доступны участникам команды и преподавателю."
+                ? "Сообщения доступны участникам команды; преподаватель видит историю всех команд."
                 : user.role === "teacher"
                   ? "Объявления видны всем студентам. Публиковать может только преподаватель."
                   : "Объявления для всех студентов; писать может только преподаватель."}

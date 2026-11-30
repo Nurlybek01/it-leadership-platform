@@ -8,8 +8,7 @@ import (
 )
 
 const (
-	maxBioLen        = 500
-	maxStudyGroupLen = 30
+	maxBioLen = 500
 )
 
 // Допустимые IT-направления (роли); пустая строка — «не выбрано».
@@ -22,11 +21,10 @@ var directions = map[string]bool{
 var nicknameRe = regexp.MustCompile(`^[\p{L}\p{N}_.-]{2,30}$`)
 
 type profileRequest struct {
-	Name       string `json:"name"`
-	Nickname   string `json:"nickname"`
-	Bio        string `json:"bio"`
-	StudyGroup string `json:"studyGroup"`
-	Direction  string `json:"direction"`
+	Name      string `json:"name"`
+	Nickname  string `json:"nickname"`
+	Bio       string `json:"bio"`
+	Direction string `json:"direction"`
 }
 
 func (a *API) updateProfile(w http.ResponseWriter, r *http.Request) {
@@ -36,11 +34,10 @@ func (a *API) updateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := Profile{
-		Name:       strings.TrimSpace(req.Name),
-		Nickname:   strings.TrimSpace(req.Nickname),
-		Bio:        strings.TrimSpace(req.Bio),
-		StudyGroup: strings.TrimSpace(req.StudyGroup),
-		Direction:  strings.TrimSpace(req.Direction),
+		Name:      strings.TrimSpace(req.Name),
+		Nickname:  strings.TrimSpace(req.Nickname),
+		Bio:       strings.TrimSpace(req.Bio),
+		Direction: strings.TrimSpace(req.Direction),
 	}
 	switch {
 	case p.Name == "" || utf8.RuneCountInString(p.Name) > 100:
@@ -51,9 +48,6 @@ func (a *API) updateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	case utf8.RuneCountInString(p.Bio) > maxBioLen:
 		writeError(w, http.StatusBadRequest, "описание не должно быть длиннее 500 символов")
-		return
-	case utf8.RuneCountInString(p.StudyGroup) > maxStudyGroupLen:
-		writeError(w, http.StatusBadRequest, "название группы не должно быть длиннее 30 символов")
 		return
 	case p.Direction != "" && !directions[p.Direction]:
 		writeError(w, http.StatusBadRequest, "неизвестное направление")

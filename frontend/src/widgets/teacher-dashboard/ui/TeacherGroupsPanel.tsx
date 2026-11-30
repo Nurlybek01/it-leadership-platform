@@ -63,7 +63,7 @@ export function TeacherGroupsPanel({
 
   const loadGroups = useCallback(async () => {
     try {
-      setGroups(await api<TeacherGroup[]>("/api/teacher/groups"));
+      setGroups(await api<TeacherGroup[]>("/api/teacher/study-groups"));
       setError("");
     } catch (requestError) {
       setError(`Не удалось загрузить группы: ${errorMessage(requestError)}`);
@@ -72,7 +72,7 @@ export function TeacherGroupsPanel({
 
   useEffect(() => {
     let isActive = true;
-    api<TeacherGroup[]>("/api/teacher/groups")
+    api<TeacherGroup[]>("/api/teacher/study-groups")
       .then((data) => {
         if (isActive) setGroups(data);
       })
@@ -117,8 +117,8 @@ export function TeacherGroupsPanel({
     try {
       await api(
         editingGroup
-          ? `/api/teacher/groups/${editingGroup.id}`
-          : "/api/teacher/groups",
+          ? `/api/teacher/study-groups/${editingGroup.id}`
+          : "/api/teacher/study-groups",
         {
           method: editingGroup ? "PUT" : "POST",
           body: { name: groupName.trim(), studentIds: selectedStudentIds },
@@ -138,7 +138,7 @@ export function TeacherGroupsPanel({
   const deleteGroup = async (group: TeacherGroup) => {
     if (
       !window.confirm(
-        `Удалить группу «${group.name}» и освободить всех её участников?`,
+        `Удалить учебную группу «${group.name}» и освободить всех её участников?`,
       )
     ) {
       return;
@@ -146,7 +146,7 @@ export function TeacherGroupsPanel({
     setDeletingGroupId(group.id);
     setError("");
     try {
-      await api(`/api/teacher/groups/${group.id}`, { method: "DELETE" });
+      await api(`/api/teacher/study-groups/${group.id}`, { method: "DELETE" });
       if (editingGroup?.id === group.id) resetForm();
       await Promise.all([loadGroups(), onStudentsChanged()]);
     } catch (requestError) {
@@ -162,14 +162,14 @@ export function TeacherGroupsPanel({
       aria-labelledby="teacher-groups-title"
     >
       <p className="text-label font-bold uppercase text-brand-600">
-        Управление студентами
+        Учебные группы
       </p>
       <div className="mt-2 flex items-center justify-between gap-4">
         <h2
           className="text-heading-lg font-bold text-ink-950"
           id="teacher-groups-title"
         >
-          Группы
+          Учебные группы
         </h2>
         <span className="rounded-pill bg-brand-50 px-3 py-1.5 text-body-xs font-bold text-brand-700">
           {groups.length}
@@ -182,13 +182,15 @@ export function TeacherGroupsPanel({
           onSubmit={(event) => void saveGroup(event)}
         >
           <h3 className="text-heading-md font-bold text-ink-900">
-            {editingGroup ? "Редактировать группу" : "Создать группу"}
+            {editingGroup
+              ? "Редактировать учебную группу"
+              : "Создать учебную группу"}
           </h3>
           <label
             className="mt-5 block text-body-sm font-semibold text-ink-700"
             htmlFor="teacher-group-name"
           >
-            Название группы
+            Название учебной группы
           </label>
           <input
             autoComplete="off"
@@ -196,7 +198,7 @@ export function TeacherGroupsPanel({
             id="teacher-group-name"
             maxLength={80}
             onChange={(event) => setGroupName(event.target.value)}
-            placeholder="Например, Команда проекта"
+            placeholder="Например, ИС-21"
             required
             value={groupName}
           />
@@ -278,7 +280,7 @@ export function TeacherGroupsPanel({
               ? "Сохранение…"
               : editingGroup
                 ? "Сохранить изменения"
-                : "Создать группу"}
+                : "Создать учебную группу"}
           </button>
           {editingGroup && (
             <button
@@ -294,7 +296,7 @@ export function TeacherGroupsPanel({
 
         <div>
           <h3 className="text-heading-md font-bold text-ink-900">
-            Созданные группы
+            Созданные учебные группы
           </h3>
           {isLoading ? (
             <p className="mt-5 text-body-sm text-ink-500" role="status">
@@ -302,7 +304,7 @@ export function TeacherGroupsPanel({
             </p>
           ) : groups.length === 0 ? (
             <p className="mt-5 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
-              Пока нет групп. Создайте первую — она появится здесь.
+              Пока нет учебных групп. Создайте первую — она появится здесь.
             </p>
           ) : (
             <ul className="mt-4 space-y-3">
