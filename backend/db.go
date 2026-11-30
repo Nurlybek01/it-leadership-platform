@@ -69,6 +69,16 @@ create table if not exists student_group_members (
   primary key (group_id, user_id)
 );
 create index if not exists student_group_members_user_idx on student_group_members (user_id);
+
+create table if not exists chat_messages (
+  id         uuid primary key default gen_random_uuid(),
+  group_id   uuid references student_groups(id) on delete cascade,
+  sender_id  uuid not null references users(id) on delete cascade,
+  content    text not null check (char_length(btrim(content)) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_messages_group_created_idx
+  on chat_messages (group_id, created_at, id);
 `
 
 type Store struct{ pool *pgxpool.Pool }

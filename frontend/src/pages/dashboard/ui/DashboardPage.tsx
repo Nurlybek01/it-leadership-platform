@@ -9,6 +9,7 @@ import { ProjectsPage } from "../../student/projects/ui/ProjectsPage";
 import { KanbanPage } from "../../student/kanban/ui/KanbanPage";
 import { ProfilePage } from "../../student/profile/ui/ProfilePage";
 import { TeamPage } from "../../student/team/ui/TeamPage";
+import { ChatPanel } from "../../../widgets/chat/ui/ChatPanel";
 import { getStudentPage, profilePath } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
 import { TeacherDashboard } from "../../../widgets/teacher-dashboard/ui/TeacherDashboard";
@@ -97,7 +98,7 @@ export function DashboardPage({ path }: { path: string }) {
           }
         >
           {auth.user.role === "teacher" ? (
-            <TeacherDashboard name={auth.user.name} />
+            <TeacherDashboard user={auth.user} />
           ) : (
             <>
               <StudentSidebar activePage={studentPage} />
@@ -117,6 +118,7 @@ export function DashboardPage({ path }: { path: string }) {
                 {studentPage === "projects" && <ProjectsPage />}
                 {studentPage === "kanban" && <KanbanPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
+                {studentPage === "chat" && <ChatPanel user={auth.user} />}
                 {studentPage === "achievements" && <AchievementsPage />}
                 {studentPage === "profile" && (
                   <ProfilePage user={auth.user} onSaved={auth.setUser} />

@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
+import type { User } from "../../../entities/user/model/types";
 import { Icon } from "../../../shared/ui/Icon";
 import { Modal } from "../../../shared/ui/Modal";
 import { api } from "../../../shared/api/client";
+import { ChatPanel } from "../../chat/ui/ChatPanel";
 import { KanbanPanel } from "./KanbanPanel";
 import { ModulesPanel } from "./ModulesPanel";
 import { TeacherGroupsPanel } from "./TeacherGroupsPanel";
 
-type Tab = "course" | "modules" | "kanban" | "tasks" | "students" | "groups";
+type Tab =
+  | "course"
+  | "modules"
+  | "kanban"
+  | "tasks"
+  | "students"
+  | "groups"
+  | "chat";
 
 type Course = {
   title: string;
@@ -74,9 +83,10 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "tasks", label: "Задания и лабораторные" },
   { id: "students", label: "Студенты" },
   { id: "groups", label: "Группы" },
+  { id: "chat", label: "Чат" },
 ];
 
-export function TeacherDashboard({ name }: { name: string }) {
+export function TeacherDashboard({ user }: { user: User }) {
   const [activeTab, setActiveTab] = useState<Tab>("course");
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsError, setStudentsError] = useState("");
@@ -143,7 +153,7 @@ export function TeacherDashboard({ name }: { name: string }) {
             Кабинет преподавателя
           </p>
           <h1 className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950 sm:text-display-md">
-            Привет, {name.split(" ")[0]}!
+            Привет, {user.name.split(" ")[0]}!
           </h1>
           <p className="mt-3 text-body-md text-ink-500">
             Управляйте учебной программой и следите за прогрессом студентов.
@@ -237,6 +247,7 @@ export function TeacherDashboard({ name }: { name: string }) {
           onStudentsChanged={refreshStudents}
         />
       )}
+      {activeTab === "chat" && <ChatPanel user={user} />}
 
       {isCourseFormOpen && (
         <CourseForm
