@@ -22,6 +22,11 @@ type ChatMessage struct {
 	CreatedAt  time.Time `json:"createdAt"`
 }
 
+type ChatUnreadCount struct {
+	TeamID *string `json:"teamId"`
+	Count  int     `json:"count"`
+}
+
 func (s *Store) CanAccessTeamChat(ctx context.Context, teamID string, user User) (bool, error) {
 	var allowed bool
 	var query string
@@ -83,6 +88,68 @@ func (s *Store) ChatMessages(ctx context.Context, teamID string) ([]ChatMessage,
 	return messages, rows.Err()
 }
 
+func (s *Store) MarkChatRead(
+	ctx context.Context,
+	userID string,
+	teamID string,
+	message ChatMessage,
+) error {
+	if message.ID == "" {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx, `
+		insert into chat_reads (user_id, room_id, last_read_at, last_read_message_id)
+		values ($1, $2, $3, $4)
+		on conflict (user_id, room_id) do update
+		set last_read_at = excluded.last_read_at,
+		    last_read_message_id = excluded.last_read_message_id
+		where (excluded.last_read_at, excluded.last_read_message_id) >
+		      (chat_reads.last_read_at, chat_reads.last_read_message_id)`,
+		userID, teamID, message.CreatedAt, message.ID,
+	)
+	return err
+}
+
+func (s *Store) UnreadChatMessages(
+	ctx context.Context,
+	user User,
+) ([]ChatUnreadCount, error) {
+	rows, err := s.pool.Query(ctx, `
+		select cm.team_id::text, count(*)::int
+		from chat_messages cm
+		left join chat_reads cr
+		  on cr.user_id = $1 and cr.room_id = coalesce(cm.team_id::text, '')
+		where cm.sender_id <> $1
+		  and (cm.team_id is not null or cm.group_id is null)
+		  and (
+		    cr.last_read_message_id is null
+		    or (cm.created_at, cm.id) > (cr.last_read_at, cr.last_read_message_id)
+		  )
+		  and (
+		    $2 = 'teacher'
+		    or cm.team_id is null
+		    or exists (
+		      select 1 from student_team_members stm
+		      where stm.team_id = cm.team_id and stm.user_id = $1
+		    )
+		  )
+		group by cm.team_id
+		order by cm.team_id nulls first`, user.ID, user.Role)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := []ChatUnreadCount{}
+	for rows.Next() {
+		var count ChatUnreadCount
+		if err := rows.Scan(&count.TeamID, &count.Count); err != nil {
+			return nil, err
+		}
+		counts = append(counts, count)
+	}
+	return counts, rows.Err()
+}
+
 func (s *Store) CreateChatMessage(
 	ctx context.Context,
 	teamID string,
@@ -135,7 +202,28 @@ func (a *API) listChatMessages(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
+	user := userFromContext(r.Context())
+	if len(messages) > 0 {
+		if err := a.store.MarkChatRead(
+			r.Context(),
+			user.ID,
+			teamID,
+			messages[len(messages)-1],
+		); err != nil {
+			serverError(w, err)
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, messages)
+}
+
+func (a *API) listUnreadChatMessages(w http.ResponseWriter, r *http.Request) {
+	counts, err := a.store.UnreadChatMessages(r.Context(), userFromContext(r.Context()))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, counts)
 }
 
 type createChatMessageRequest struct {

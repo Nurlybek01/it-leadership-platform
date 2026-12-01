@@ -3,8 +3,15 @@ import {
   teacherPages,
   type TeacherPage,
 } from "../../../pages/teacher/model/routes";
+import { UnreadBadge } from "../../chat/ui/UnreadBadge";
 
-export function TeacherTabs({ activePage }: { activePage: TeacherPage }) {
+export function TeacherTabs({
+  activePage,
+  unreadCount,
+}: {
+  activePage: TeacherPage;
+  unreadCount: number;
+}) {
   return (
     <nav
       className="mt-8 flex gap-1 overflow-x-auto border-b border-(--color-border)"
@@ -15,6 +22,11 @@ export function TeacherTabs({ activePage }: { activePage: TeacherPage }) {
         return (
           <a
             aria-current={isActive ? "page" : undefined}
+            aria-label={
+              item.id === "chat" && unreadCount > 0
+                ? `${item.label}, ${unreadCount} непрочитанных сообщений`
+                : item.label
+            }
             className={`whitespace-nowrap border-b-2 px-4 py-3 text-body-sm font-bold transition-colors ${isActive ? "border-brand-600 text-brand-600" : "border-transparent text-ink-500 hover:text-ink-800"}`}
             href={item.path}
             key={item.id}
@@ -32,6 +44,11 @@ export function TeacherTabs({ activePage }: { activePage: TeacherPage }) {
             }}
           >
             {item.label}
+            {item.id === "chat" && (
+              <span className="ml-2 inline-flex align-middle">
+                <UnreadBadge count={unreadCount} />
+              </span>
+            )}
           </a>
         );
       })}

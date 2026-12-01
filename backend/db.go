@@ -87,6 +87,14 @@ create table if not exists chat_messages (
 create index if not exists chat_messages_group_created_idx
   on chat_messages (group_id, created_at, id);
 
+create table if not exists chat_reads (
+  user_id                uuid not null references users(id) on delete cascade,
+  room_id                text not null,
+  last_read_at           timestamptz not null,
+  last_read_message_id   uuid not null,
+  primary key (user_id, room_id)
+);
+
 create table if not exists study_groups (
   id         uuid primary key default gen_random_uuid(),
   name       text not null check (char_length(btrim(name)) between 1 and 80),
