@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "../../../entities/user/model/types";
 import { api } from "../../../shared/api/client";
+import { UnreadBadge } from "./UnreadBadge";
+import type { ChatUnreadCounts } from "./useChatUnreadCounts";
 
 type ChatTeam = {
   id: string;
@@ -29,9 +31,13 @@ function errorMessage(error: unknown): string {
 export function ChatPanel({
   user,
   selectedTeamId = null,
+  unreadCounts,
+  onMessagesRead,
 }: {
   user: User;
   selectedTeamId?: string | null;
+  unreadCounts: ChatUnreadCounts;
+  onMessagesRead: () => void;
 }) {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(
@@ -93,6 +99,7 @@ export function ChatPanel({
         if (isActive) {
           setMessages(data);
           setError("");
+          onMessagesRead();
         }
       } catch (requestError) {
         if (isActive) {
@@ -108,7 +115,7 @@ export function ChatPanel({
       isActive = false;
       window.clearInterval(timer);
     };
-  }, [messagesPath]);
+  }, [messagesPath, onMessagesRead]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -184,7 +191,10 @@ export function ChatPanel({
                     onClick={() => selectRoom(room)}
                     type="button"
                   >
-                    {room.name}
+                    <span>{room.name}</span>
+                    <UnreadBadge
+                      count={unreadCounts[room.id ?? "general"] ?? 0}
+                    />
                   </button>
                 </li>
               ))}
@@ -242,7 +252,7 @@ export function ChatPanel({
                         {isOwnMessage ? "Вы" : message.senderName}
                         {message.senderRole === "teacher" ? " · преподаватель" : ""}
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap break-words text-body-sm">
+                      <p className="mt-1 whitespace-pre-wrap wrap-break-word text-body-sm">
                         {message.content}
                       </p>
                       <time

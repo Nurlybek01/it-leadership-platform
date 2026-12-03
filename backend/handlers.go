@@ -36,6 +36,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("DELETE /api/teacher/groups/{id}", teacher(a.deleteStudyGroup))
 	mux.Handle("GET /api/chat/messages", a.requireAuth(http.HandlerFunc(a.listChatMessages)))
 	mux.Handle("POST /api/chat/messages", a.requireAuth(http.HandlerFunc(a.createChatMessage)))
+	mux.Handle("GET /api/chat/unread", a.requireAuth(http.HandlerFunc(a.listUnreadChatMessages)))
 	student := func(h http.HandlerFunc) http.Handler { return a.requireAuth(requireRole(RoleStudent, h)) }
 	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
 	mux.Handle("GET /api/students/lookup", student(a.lookupStudent))

@@ -13,6 +13,7 @@ import { getStudentPage, profilePath } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
 import { TeacherOverview } from "../../../widgets/teacher-dashboard/ui/TeacherOverview";
 import { TeacherTabs } from "../../../widgets/teacher-dashboard/ui/TeacherTabs";
+import { useChatUnreadCounts } from "../../../widgets/chat/ui/useChatUnreadCounts";
 import { CoursePage } from "../../teacher/course/ui/CoursePage";
 import { KanbanPage as TeacherKanbanPage } from "../../teacher/kanban/ui/KanbanPage";
 import { ModulesPage as TeacherModulesPage } from "../../teacher/modules/ui/ModulesPage";
@@ -39,6 +40,12 @@ export function DashboardPage({ path }: { path: string }) {
   const auth = useAuth();
   const studentPage = getStudentPage(path);
   const teacherPage = getTeacherPage(path);
+  const { unreadCounts, unreadError, refreshUnreadCounts } =
+    useChatUnreadCounts(auth.user?.id);
+  const totalUnreadCount = Object.values(unreadCounts).reduce(
+    (total, count) => total + count,
+    0,
+  );
 
   useEffect(() => {
     if (auth.isReady && !auth.user) navigate("/");
@@ -106,6 +113,14 @@ export function DashboardPage({ path }: { path: string }) {
       </header>
 
       <div className="w-full px-3 py-6 sm:px-5 sm:py-8 lg:px-7 lg:py-10">
+        {unreadError && (
+          <p
+            className="mb-4 rounded-lg bg-red-50 p-3 text-body-sm text-red-700"
+            role="alert"
+          >
+            {unreadError}
+          </p>
+        )}
         <div
           className={
             auth.user.role === "student"
@@ -116,7 +131,10 @@ export function DashboardPage({ path }: { path: string }) {
           {auth.user.role === "teacher" ? (
             <>
               <TeacherOverview name={auth.user.name} />
-              <TeacherTabs activePage={teacherPage} />
+              <TeacherTabs
+                activePage={teacherPage}
+                unreadCount={totalUnreadCount}
+              />
               {teacherPage === "course" && <CoursePage />}
               {teacherPage === "modules" && <TeacherModulesPage />}
               {teacherPage === "kanban" && <TeacherKanbanPage />}
@@ -124,11 +142,20 @@ export function DashboardPage({ path }: { path: string }) {
               {teacherPage === "students" && <StudentsPage />}
               {teacherPage === "groups" && <GroupsPage />}
               {teacherPage === "teams" && <TeamsPage />}
-              {teacherPage === "chat" && <TeacherChatPage user={auth.user} />}
+              {teacherPage === "chat" && (
+                <TeacherChatPage
+                  user={auth.user}
+                  unreadCounts={unreadCounts}
+                  onMessagesRead={refreshUnreadCounts}
+                />
+              )}
             </>
           ) : (
             <>
-              <StudentSidebar activePage={studentPage} />
+              <StudentSidebar
+                activePage={studentPage}
+                unreadCount={totalUnreadCount}
+              />
               <div className="min-w-0">
                 {studentPage === "home" && <StudentHomePage user={auth.user} />}
                 {studentPage === "modules" && (
@@ -155,7 +182,13 @@ export function DashboardPage({ path }: { path: string }) {
                 )}
                 {studentPage === "kanban" && <KanbanPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
-                {studentPage === "chat" && <ChatPanel user={auth.user} />}
+                {studentPage === "chat" && (
+                  <ChatPanel
+                    user={auth.user}
+                    unreadCounts={unreadCounts}
+                    onMessagesRead={refreshUnreadCounts}
+                  />
+                )}
                 {studentPage === "achievements" && <AchievementsPage />}
                 {studentPage === "profile" && (
                   <ProfilePage user={auth.user} onSaved={auth.setUser} />
