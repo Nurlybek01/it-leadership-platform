@@ -45,6 +45,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/groups", student(a.listTeams))
 	mux.Handle("POST /api/groups", student(a.createTeam))
 	a.registerModuleRoutes(mux)
+	a.registerTaskRoutes(mux)
 	return a.cors(mux)
 }
 

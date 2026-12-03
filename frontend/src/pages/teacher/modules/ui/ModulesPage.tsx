@@ -52,7 +52,7 @@ export function ModulesPage() {
     });
 
   const remove = (module: ModuleSummary) => {
-    if (!window.confirm(`Удалить модуль «${module.title}» вместе с видео и файлами?`)) return;
+    if (!window.confirm(`Удалить модуль «${module.title}» вместе с видео, файлами и заданиями?`)) return;
     void run(() => api(`/api/modules/${module.id}`, { method: "DELETE" }));
   };
 

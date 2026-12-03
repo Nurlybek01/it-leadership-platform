@@ -2,10 +2,12 @@ export function Modal({
   title,
   children,
   onClose,
+  size = "md",
 }: {
   title: string;
   children: React.ReactNode;
   onClose: () => void;
+  size?: "md" | "lg";
 }) {
   return (
     <div
@@ -14,7 +16,7 @@ export function Modal({
       onMouseDown={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-xl bg-white p-6 shadow-(--shadow-popover) sm:p-8"
+        className={`max-h-[90vh] w-full overflow-y-auto rounded-xl bg-white p-6 shadow-(--shadow-popover) sm:p-8 ${size === "lg" ? "max-w-3xl" : "max-w-lg"}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"

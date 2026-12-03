@@ -187,7 +187,7 @@ func openStore(ctx context.Context, url string) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
-	if _, err := pool.Exec(ctx, schema+modulesSchema); err != nil {
+	if _, err := pool.Exec(ctx, schema+modulesSchema+tasksSchema); err != nil {
 		pool.Close()
 		return nil, err
 	}
@@ -200,7 +200,7 @@ func openStore(ctx context.Context, url string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{pool: pool}
-	if err := s.seedModules(ctx); err != nil {
+	if err := s.seedTasksAfterModules(ctx); err != nil {
 		pool.Close()
 		return nil, err
 	}

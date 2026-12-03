@@ -5,7 +5,6 @@ import { navigate } from "../../../shared/lib/router";
 import { Icon } from "../../../shared/ui/Icon";
 import { AchievementsPage } from "../../student/achievements/ui/AchievementsPage";
 import { StudentHomePage } from "../../student/home/ui/StudentHomePage";
-import { ProjectsPage } from "../../student/projects/ui/ProjectsPage";
 import { KanbanPage } from "../../student/kanban/ui/KanbanPage";
 import { ProfilePage } from "../../student/profile/ui/ProfilePage";
 import { TeamPage } from "../../student/team/ui/TeamPage";
@@ -23,6 +22,12 @@ import { TeamsPage } from "../../teacher/teams/ui/TeamsPage";
 import { ChatPage as TeacherChatPage } from "../../teacher/chat/ui/ChatPage";
 import { TasksPage } from "../../teacher/tasks/ui/TasksPage";
 import { getTeacherPage } from "../../teacher/model/routes";
+
+const ProjectsPage = lazy(() =>
+  import("../../student/projects/ui/ProjectsPage").then((module) => ({
+    default: module.ProjectsPage,
+  })),
+);
 
 const ModulesPage = lazy(() =>
   import("../../student/modules/ui/ModulesPage").then((module) => ({
@@ -137,7 +142,17 @@ export function DashboardPage({ path }: { path: string }) {
                     <ModulesPage path={path} />
                   </Suspense>
                 )}
-                {studentPage === "projects" && <ProjectsPage />}
+                {studentPage === "projects" && (
+                  <Suspense
+                    fallback={
+                      <p className="text-body-sm text-ink-500" role="status">
+                        Загружаем проекты…
+                      </p>
+                    }
+                  >
+                    <ProjectsPage />
+                  </Suspense>
+                )}
                 {studentPage === "kanban" && <KanbanPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
                 {studentPage === "chat" && <ChatPanel user={auth.user} />}

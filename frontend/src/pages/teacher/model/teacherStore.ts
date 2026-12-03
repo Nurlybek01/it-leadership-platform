@@ -7,15 +7,6 @@ export type Course = {
   githubTarget: string;
 };
 
-export type Task = {
-  title: string;
-  type: "Лабораторная" | "Задание";
-  module: string;
-  repository: string;
-  dueDate: string;
-  status: "Опубликовано" | "Черновик";
-};
-
 export type Student = {
   id: string;
   name: string;
@@ -33,39 +24,12 @@ const initialCourse: Course = {
   githubTarget: "",
 };
 
-const initialTasks: Task[] = [
-  {
-    title: "Разбор сложного разговора",
-    type: "Задание",
-    module: "Коммуникация",
-    repository: "leadership-course-template",
-    dueDate: "Сегодня",
-    status: "Опубликовано",
-  },
-  {
-    title: "Карта ролей команды",
-    type: "Лабораторная",
-    module: "Команды и результат",
-    repository: "",
-    dueDate: "25 мая",
-    status: "Опубликовано",
-  },
-  {
-    title: "Личный план развития",
-    type: "Лабораторная",
-    module: "Осознанное лидерство",
-    repository: "",
-    dueDate: "Черновик",
-    status: "Черновик",
-  },
-];
-
 // Моковые данные курса. Живут на уровне модуля, чтобы переживать переходы между
 // страницами кабинета; позже заменятся ответами API.
 type State = {
   course: Course;
-  tasks: Task[];
   taskFormOpen: boolean;
+  tasksVersion: number; // растёт при изменении заданий, чтобы обзор перезапрашивал счётчик
   students: Student[];
   studentsError: string;
   studentsLoading: boolean; // true, пока список не загружен в первый раз
@@ -74,8 +38,8 @@ type State = {
 
 let state: State = {
   course: initialCourse,
-  tasks: initialTasks,
   taskFormOpen: false,
+  tasksVersion: 0,
   students: [],
   studentsError: "",
   studentsLoading: true,
@@ -90,11 +54,8 @@ function update(patch: Partial<State>) {
 
 export const teacherActions = {
   saveCourse: (course: Course) => update({ course }),
-  addTask: (task: Omit<Task, "status">) =>
-    update({
-      tasks: [{ ...task, status: "Опубликовано" }, ...state.tasks],
-      taskFormOpen: false,
-    }),
+  tasksChanged: () =>
+    update({ tasksVersion: state.tasksVersion + 1, taskFormOpen: false }),
   openTaskForm: () => update({ taskFormOpen: true }),
   closeTaskForm: () => update({ taskFormOpen: false }),
   selectChatTeam: (chatTeamId: string | null) => update({ chatTeamId }),
