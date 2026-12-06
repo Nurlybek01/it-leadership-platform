@@ -6,6 +6,7 @@ export const teacherPages = [
   { id: "kanban", label: "Kanban", path: "/dashboard/kanban", icon: "board" },
   { id: "tasks", label: "Задания", path: "/dashboard/tasks", icon: "clipboard" },
   { id: "students", label: "Студенты", path: "/dashboard/students", icon: "user" },
+  { id: "journal", label: "Журнал", path: "/dashboard/journal", icon: "journal" },
   { id: "groups", label: "Учебные группы", path: "/dashboard/groups", icon: "users" },
   { id: "teams", label: "Команды", path: "/dashboard/teams", icon: "target" },
   { id: "chat", label: "Чат", path: "/dashboard/chat", icon: "chat" },

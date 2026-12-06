@@ -63,6 +63,14 @@ func (a *API) routes() http.Handler {
 	// Без заголовка Authorization (<video src> его не шлёт): доступ по подписанной ссылке.
 	mux.HandleFunc("GET /api/files/{id}", a.serveFile)
 
+	// Журнал оценок: преподаватель ведёт, студент видит только свои
+	mux.Handle("GET /api/journal", teacher(a.listJournal))
+	mux.Handle("POST /api/journal/columns", teacher(a.createJournalColumn))
+	mux.Handle("PUT /api/journal/columns/{id}", teacher(a.updateJournalColumn))
+	mux.Handle("DELETE /api/journal/columns/{id}", teacher(a.deleteJournalColumn))
+	mux.Handle("PUT /api/journal/grades", teacher(a.setJournalGrade))
+	mux.Handle("GET /api/journal/my", student(a.myJournal))
+
 	// Задания
 	mux.Handle("GET /api/tasks", authed(a.listTasks))
 	mux.Handle("POST /api/tasks", teacher(a.createTask))

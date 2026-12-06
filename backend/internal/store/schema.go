@@ -2,7 +2,7 @@ package store
 
 // Схема БД. Применяется при каждом старте (всё идемпотентно: if not exists / do $migration$).
 // Порядок важен: модули ссылаются на users, задания — на модули.
-const schema = coreSchema + modulesSchema + tasksSchema
+const schema = coreSchema + modulesSchema + tasksSchema + journalSchema
 
 const coreSchema = `
 create table if not exists users (
@@ -182,4 +182,22 @@ create table if not exists module_tasks (
   updated_at  timestamptz not null default now()
 );
 create index if not exists module_tasks_module_idx on module_tasks (module_id);
+`
+
+const journalSchema = `
+create table if not exists journal_columns (
+  id         uuid primary key default gen_random_uuid(),
+  title      text not null check (char_length(btrim(title)) between 1 and 80),
+  position   int  not null default 0,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table if not exists journal_grades (
+  column_id  uuid not null references journal_columns(id) on delete cascade,
+  student_id uuid not null references users(id) on delete cascade,
+  score      int  not null check (score between 0 and 100),
+  updated_at timestamptz not null default now(),
+  primary key (column_id, student_id)
+);
+create index if not exists journal_grades_student_idx on journal_grades (student_id);
 `

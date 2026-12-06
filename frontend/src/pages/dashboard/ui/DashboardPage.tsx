@@ -21,6 +21,8 @@ import { StudentsPage } from "../../teacher/students/ui/StudentsPage";
 import { GroupsPage } from "../../teacher/groups/ui/GroupsPage";
 import { TeamsPage } from "../../teacher/teams/ui/TeamsPage";
 import { ChatPage as TeacherChatPage } from "../../teacher/chat/ui/ChatPage";
+import { JournalPage as TeacherJournalPage } from "../../teacher/journal/ui/JournalPage";
+import { JournalPage as StudentJournalPage } from "../../student/journal/ui/JournalPage";
 import { TasksPage } from "../../teacher/tasks/ui/TasksPage";
 import { getTeacherPage } from "../../teacher/model/routes";
 
@@ -139,6 +141,7 @@ export function DashboardPage({ path }: { path: string }) {
                 {teacherPage === "kanban" && <TeacherKanbanPage />}
                 {teacherPage === "tasks" && <TasksPage />}
                 {teacherPage === "students" && <StudentsPage />}
+                {teacherPage === "journal" && <TeacherJournalPage />}
                 {teacherPage === "groups" && <GroupsPage />}
                 {teacherPage === "teams" && <TeamsPage />}
                 {teacherPage === "chat" && (
@@ -181,6 +184,7 @@ export function DashboardPage({ path }: { path: string }) {
                   </Suspense>
                 )}
                 {studentPage === "kanban" && <KanbanPage />}
+                {studentPage === "journal" && <StudentJournalPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
                 {studentPage === "chat" && (
                   <ChatPanel

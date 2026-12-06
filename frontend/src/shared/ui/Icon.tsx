@@ -15,7 +15,8 @@ export type IconName =
   | "clock"
   | "user"
   | "book"
-  | "clipboard";
+  | "clipboard"
+  | "journal";
 
 const paths: Record<IconName, ReactNode> = {
   arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
@@ -78,6 +79,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <rect x="5" y="4" width="14" height="17" rx="2" />
       <path d="M9 4V3h6v1M9 11h6M9 15h4" />
+    </>
+  ),
+  journal: (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M9 3v18M12 8h4M12 12h4" />
     </>
   ),
   lock: (
