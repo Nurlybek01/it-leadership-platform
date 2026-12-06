@@ -1,15 +1,24 @@
-package main
+package httpapi
 
 import (
 	"net/http"
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"backend/internal/store"
 )
 
-const (
-	maxBioLen = 500
-)
+const maxBioLen = 500
+
+func (a *API) listStudents(w http.ResponseWriter, r *http.Request) {
+	students, err := a.store.ListStudents(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, students)
+}
 
 // Допустимые IT-направления (роли); пустая строка — «не выбрано».
 var directions = map[string]bool{
@@ -33,7 +42,7 @@ func (a *API) updateProfile(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	p := Profile{
+	p := store.Profile{
 		Name:      strings.TrimSpace(req.Name),
 		Nickname:  strings.TrimSpace(req.Nickname),
 		Bio:       strings.TrimSpace(req.Bio),

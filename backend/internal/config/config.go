@@ -1,4 +1,5 @@
-package main
+// Package config загружает настройки сервера из переменных окружения.
+package config
 
 import (
 	"fmt"
@@ -14,7 +15,7 @@ type Config struct {
 	UploadDir   string
 }
 
-func loadConfig() (Config, error) {
+func Load() (Config, error) {
 	cfg := Config{
 		Port:        getenv("PORT", "8080"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),

@@ -1,0 +1,73 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"backend/internal/store"
+)
+
+func (a *API) routes() http.Handler {
+	mux := http.NewServeMux()
+
+	authed := func(h http.HandlerFunc) http.Handler { return a.requireAuth(h) }
+	teacher := func(h http.HandlerFunc) http.Handler { return a.requireAuth(requireRole(store.RoleTeacher, h)) }
+	student := func(h http.HandlerFunc) http.Handler { return a.requireAuth(requireRole(store.RoleStudent, h)) }
+
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+
+	// Аутентификация и профиль
+	mux.HandleFunc("POST /api/auth/register", a.register)
+	mux.HandleFunc("POST /api/auth/login", a.login)
+	mux.Handle("GET /api/me", authed(a.me))
+	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
+
+	// Студенты
+	mux.Handle("GET /api/students", teacher(a.listStudents))
+	mux.Handle("GET /api/students/lookup", student(a.lookupStudent))
+
+	// Команды (студенты); /api/groups — прежние имена маршрутов
+	mux.Handle("GET /api/teams", student(a.listTeams))
+	mux.Handle("POST /api/teams", student(a.createTeam))
+	mux.Handle("PUT /api/teams/{id}/leader", student(a.setTeamLeader))
+	mux.Handle("GET /api/groups", student(a.listTeams))
+	mux.Handle("POST /api/groups", student(a.createTeam))
+
+	// Учебные группы и команды (преподаватели); /api/teacher/groups — прежние имена
+	mux.Handle("GET /api/teacher/study-groups", teacher(a.listTeacherStudyGroups))
+	mux.Handle("POST /api/teacher/study-groups", teacher(a.createStudyGroup))
+	mux.Handle("PUT /api/teacher/study-groups/{id}", teacher(a.updateStudyGroup))
+	mux.Handle("DELETE /api/teacher/study-groups/{id}", teacher(a.deleteStudyGroup))
+	mux.Handle("GET /api/teacher/teams", teacher(a.listTeacherTeams))
+	mux.Handle("GET /api/teacher/groups", teacher(a.listTeacherStudyGroups))
+	mux.Handle("POST /api/teacher/groups", teacher(a.createStudyGroup))
+	mux.Handle("PUT /api/teacher/groups/{id}", teacher(a.updateStudyGroup))
+	mux.Handle("DELETE /api/teacher/groups/{id}", teacher(a.deleteStudyGroup))
+
+	// Чат
+	mux.Handle("GET /api/chat/messages", authed(a.listChatMessages))
+	mux.Handle("POST /api/chat/messages", authed(a.createChatMessage))
+	mux.Handle("GET /api/chat/unread", authed(a.listUnreadChatMessages))
+
+	// Модули и вложения
+	mux.Handle("GET /api/modules", authed(a.listModules))
+	mux.Handle("GET /api/modules/{id}", authed(a.getModule))
+	mux.Handle("POST /api/modules", teacher(a.createModule))
+	mux.Handle("PUT /api/modules/{id}", teacher(a.updateModule))
+	mux.Handle("DELETE /api/modules/{id}", teacher(a.deleteModule))
+	mux.Handle("POST /api/modules/{id}/move", teacher(a.moveModule))
+	mux.Handle("POST /api/modules/{id}/attachments", teacher(a.uploadAttachment))
+	mux.Handle("POST /api/modules/{id}/links", teacher(a.addVideoLink))
+	mux.Handle("DELETE /api/modules/{id}/attachments/{aid}", teacher(a.deleteAttachment))
+	// Без заголовка Authorization (<video src> его не шлёт): доступ по подписанной ссылке.
+	mux.HandleFunc("GET /api/files/{id}", a.serveFile)
+
+	// Задания
+	mux.Handle("GET /api/tasks", authed(a.listTasks))
+	mux.Handle("POST /api/tasks", teacher(a.createTask))
+	mux.Handle("PUT /api/tasks/{id}", teacher(a.updateTask))
+	mux.Handle("DELETE /api/tasks/{id}", teacher(a.deleteTask))
+
+	return mux
+}

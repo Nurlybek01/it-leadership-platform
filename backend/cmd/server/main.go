@@ -11,12 +11,16 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"backend/internal/config"
+	"backend/internal/httpapi"
+	"backend/internal/store"
 )
 
 func main() {
 	_ = godotenv.Load() // локальный запуск; в Docker переменные приходят из окружения
 
-	cfg, err := loadConfig()
+	cfg, err := config.Load()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -28,16 +32,15 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	store, err := openStore(ctx, cfg.DatabaseURL)
+	st, err := store.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatal("база данных: ", err)
 	}
-	defer store.Close()
+	defer st.Close()
 
-	api := &API{cfg: cfg, store: store}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           api.routes(),
+		Handler:           httpapi.New(cfg, st),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
