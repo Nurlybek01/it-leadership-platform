@@ -1,162 +1,44 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  averageScore,
-  formatAverage,
+  formatScore,
+  journalColumns,
   MAX_SCORE,
   MIN_SCORE,
-  type Journal,
-  type JournalColumn,
+  toScoreMap,
+  type GroupJournal,
+  type JournalGroup,
+  type JournalScore,
 } from "../../../../entities/journal/model/types";
 import { api } from "../../../../shared/api/client";
-import { useTeacherStudents } from "../../model/teacherStore";
+import { followLink } from "../../../../shared/lib/router";
+import { useApiData } from "../../../../shared/lib/useApiData";
+import { Icon } from "../../../../shared/ui/Icon";
+import { journalPath } from "../../model/routes";
+import { GradeCell } from "./GradeCell";
+
+const cardClass =
+  "rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8";
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : "Неизвестная ошибка";
 
-const ALL_GROUPS = "all";
-const NO_GROUP = "none";
-const MAX_TITLE_LEN = 80;
+export function JournalPage({ path }: { path: string }) {
+  const groupId = path.match(/^\/dashboard\/journal\/([^/]+)\/?$/)?.[1];
+  return groupId ? (
+    <GroupJournalView groupId={decodeURIComponent(groupId)} key={groupId} />
+  ) : (
+    <GroupList />
+  );
+}
 
-const gradeKey = (studentId: string, columnId: string) =>
-  `${studentId}:${columnId}`;
+// ---------- список групп ----------
 
-export function JournalPage() {
-  const { students, studentsError, studentsLoading } = useTeacherStudents();
-  const [journal, setJournal] = useState<Journal | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [actionError, setActionError] = useState("");
-  const [groupFilter, setGroupFilter] = useState(ALL_GROUPS);
-  const [newTitle, setNewTitle] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    api<Journal>("/api/journal")
-      .then((data) => {
-        if (active) setJournal(data);
-      })
-      .catch((error: unknown) => {
-        if (active) setLoadError(errorText(error));
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const scores = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const grade of journal?.grades ?? [])
-      map.set(gradeKey(grade.studentId, grade.columnId), grade.score);
-    return map;
-  }, [journal]);
-
-  const groups = useMemo(() => {
-    const byId = new Map<string, string>();
-    for (const student of students)
-      if (student.groupId) byId.set(student.groupId, student.groupName ?? "");
-    return [...byId].sort((a, b) => a[1].localeCompare(b[1], "ru"));
-  }, [students]);
-
-  const visibleStudents = students.filter((student) => {
-    if (groupFilter === ALL_GROUPS) return true;
-    if (groupFilter === NO_GROUP) return !student.groupId;
-    return student.groupId === groupFilter;
-  });
-
-  // Все изменения сначала уходят на сервер и только потом попадают в таблицу.
-  const run = async (action: () => Promise<void>): Promise<boolean> => {
-    setActionError("");
-    try {
-      await action();
-      return true;
-    } catch (error) {
-      setActionError(errorText(error));
-      return false;
-    }
-  };
-
-  const addColumn = (event: React.FormEvent) => {
-    event.preventDefault();
-    const title = newTitle.trim();
-    if (!title) return;
-    void run(async () => {
-      const column = await api<JournalColumn>("/api/journal/columns", {
-        method: "POST",
-        body: { title },
-      });
-      setJournal((current) =>
-        current && { ...current, columns: [...current.columns, column] },
-      );
-      setNewTitle("");
-    });
-  };
-
-  const renameColumn = (column: JournalColumn) => {
-    const title = window.prompt("Новое название колонки", column.title)?.trim();
-    if (!title || title === column.title) return;
-    void run(async () => {
-      const updated = await api<JournalColumn>(
-        `/api/journal/columns/${column.id}`,
-        { method: "PUT", body: { title } },
-      );
-      setJournal((current) =>
-        current && {
-          ...current,
-          columns: current.columns.map((item) =>
-            item.id === updated.id ? updated : item,
-          ),
-        },
-      );
-    });
-  };
-
-  const deleteColumn = (column: JournalColumn) => {
-    if (
-      !window.confirm(
-        `Удалить колонку «${column.title}» вместе со всеми оценками?`,
-      )
-    )
-      return;
-    void run(async () => {
-      await api(`/api/journal/columns/${column.id}`, { method: "DELETE" });
-      setJournal((current) =>
-        current && {
-          columns: current.columns.filter((item) => item.id !== column.id),
-          grades: current.grades.filter((grade) => grade.columnId !== column.id),
-        },
-      );
-    });
-  };
-
-  const setGrade = (
-    columnId: string,
-    studentId: string,
-    score: number | null,
-  ) =>
-    run(async () => {
-      await api("/api/journal/grades", {
-        method: "PUT",
-        body: { columnId, studentId, score },
-      });
-      setJournal((current) => {
-        if (!current) return current;
-        const rest = current.grades.filter(
-          (grade) =>
-            !(grade.columnId === columnId && grade.studentId === studentId),
-        );
-        return {
-          ...current,
-          grades: score === null ? rest : [...rest, { columnId, studentId, score }],
-        };
-      });
-    });
-
-  const columns = journal?.columns ?? [];
+function GroupList() {
+  const { data: groups, error, loading } =
+    useApiData<JournalGroup[]>("/api/journal/groups");
 
   return (
-    <section
-      className="rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8"
-      aria-labelledby="teacher-journal-title"
-    >
+    <section className={cardClass} aria-labelledby="teacher-journal-title">
       <p className="text-label font-bold uppercase tracking-wider text-brand-600">
         Успеваемость
       </p>
@@ -167,236 +49,275 @@ export function JournalPage() {
         Журнал
       </h1>
       <p className="mt-2 max-w-2xl text-body-md text-ink-600">
-        Заведите колонки (работы, занятия, контрольные) и выставьте студентам
-        баллы от {MIN_SCORE} до {MAX_SCORE}. Оценка сохраняется, когда вы
-        покидаете ячейку или нажимаете Enter; пустая ячейка снимает оценку.
+        Выберите учебную группу, чтобы открыть её журнал и выставить оценки.
       </p>
 
-      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <form className="flex gap-2" onSubmit={addColumn}>
-          <label className="sr-only" htmlFor="journal-new-column">
-            Название новой колонки
-          </label>
-          <input
-            className="w-64 max-w-full rounded-md border border-(--color-border) px-3 py-2.5 text-body-sm outline-none focus:border-brand-500"
-            id="journal-new-column"
-            maxLength={MAX_TITLE_LEN}
-            placeholder="Новая колонка, например «Лаб. 1»"
-            value={newTitle}
-            onChange={(event) => setNewTitle(event.target.value)}
-          />
-          <button
-            className="rounded-md bg-brand-600 px-4 py-2.5 text-body-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
-            disabled={!newTitle.trim() || !journal}
-            type="submit"
-          >
-            Добавить
-          </button>
-        </form>
-        <label className="text-body-xs font-semibold text-ink-600">
-          Учебная группа
-          <select
-            className="mt-1 block w-full rounded-md border border-(--color-border) bg-white px-3 py-2.5 text-body-sm font-normal text-ink-800 outline-none focus:border-brand-500 lg:w-60"
-            value={groupFilter}
-            onChange={(event) => setGroupFilter(event.target.value)}
-          >
-            <option value={ALL_GROUPS}>Все студенты</option>
-            {groups.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-            <option value={NO_GROUP}>Без группы</option>
-          </select>
-        </label>
-      </div>
-
-      {(loadError || studentsError || actionError) && (
-        <p
-          className="mt-5 rounded-lg bg-red-50 p-3 text-body-sm text-red-700"
-          role="alert"
-        >
-          {loadError
-            ? `Не удалось загрузить журнал: ${loadError}`
-            : studentsError
-              ? `Не удалось загрузить студентов: ${studentsError}`
-              : actionError}
+      {loading && (
+        <p className="mt-8 text-body-sm text-ink-500" role="status">
+          Загружаем группы…
         </p>
       )}
-
-      {!journal && !loadError ? (
-        <p className="mt-6 text-body-sm text-ink-500" role="status">
-          Загружаем журнал…
+      {error && (
+        <p className="mt-8 text-body-sm text-red-600" role="alert">
+          Не удалось загрузить группы: {error}
         </p>
-      ) : studentsLoading ? (
-        <p className="mt-6 text-body-sm text-ink-500" role="status">
-          Загружаем студентов…
+      )}
+      {groups && groups.length === 0 && (
+        <p className="mt-8 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
+          Учебных групп пока нет. Сформируйте их в разделе «Учебные группы».
         </p>
-      ) : journal && visibleStudents.length === 0 ? (
-        <p className="mt-6 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
-          {students.length === 0
-            ? "Пока нет зарегистрированных студентов."
-            : "В выбранной группе нет студентов."}
-        </p>
-      ) : (
-        journal && (
-          <div className="mt-6 overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-(--color-border) align-bottom text-label font-bold uppercase text-ink-400">
-                  <th className="sticky left-0 min-w-48 bg-white pb-3 pr-4">
-                    Студент
-                  </th>
-                  {columns.map((column) => (
-                    <th className="min-w-28 px-2 pb-3 text-center" key={column.id}>
-                      <div className="flex items-center justify-center gap-1">
-                        <span
-                          className="max-w-32 truncate normal-case text-ink-700"
-                          title={column.title}
-                        >
-                          {column.title}
-                        </span>
-                        <button
-                          aria-label={`Переименовать колонку «${column.title}»`}
-                          className="rounded px-1 text-ink-400 hover:text-brand-600"
-                          title="Переименовать"
-                          type="button"
-                          onClick={() => renameColumn(column)}
-                        >
-                          ✎
-                        </button>
-                        <button
-                          aria-label={`Удалить колонку «${column.title}»`}
-                          className="rounded px-1 text-ink-400 hover:text-red-600"
-                          title="Удалить"
-                          type="button"
-                          onClick={() => deleteColumn(column)}
-                        >
-                          ×
-                        </button>
-                      </div>
-                    </th>
-                  ))}
-                  <th className="min-w-24 pb-3 pl-2 text-right">Средний балл</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleStudents.map((student) => {
-                  const own = columns.flatMap((column) => {
-                    const score = scores.get(gradeKey(student.id, column.id));
-                    return score === undefined ? [] : [score];
-                  });
-                  return (
-                    <tr
-                      className="border-b border-(--color-border) last:border-0"
-                      key={student.id}
-                    >
-                      <th
-                        className="sticky left-0 bg-white py-2 pr-4 text-body-sm font-semibold text-ink-800"
-                        scope="row"
-                      >
-                        {student.name}
-                        {student.groupName && (
-                          <span className="block text-body-xs font-normal text-ink-400">
-                            {student.groupName}
-                          </span>
-                        )}
-                      </th>
-                      {columns.map((column) => {
-                        const score = scores.get(gradeKey(student.id, column.id));
-                        return (
-                          <td className="px-2 py-2 text-center" key={column.id}>
-                            <GradeCell
-                              key={`${score ?? ""}`}
-                              label={`${student.name}: ${column.title}`}
-                              value={score}
-                              onCommit={(next) =>
-                                setGrade(column.id, student.id, next)
-                              }
-                            />
-                          </td>
-                        );
-                      })}
-                      <td className="py-2 pl-2 text-right text-body-sm font-bold tabular-nums text-ink-900">
-                        {formatAverage(averageScore(own))}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {columns.length === 0 && (
-              <p className="mt-4 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
-                Колонок пока нет — добавьте первую выше.
-              </p>
-            )}
-          </div>
-        )
+      )}
+      {groups && groups.length > 0 && (
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {groups.map((group) => {
+            const href = `${journalPath}/${encodeURIComponent(group.id)}`;
+            return (
+              <li key={group.id}>
+                <a
+                  className="group flex h-full flex-col justify-between rounded-lg border border-(--color-border) p-5 transition-shadow hover:shadow-(--shadow-card)"
+                  href={href}
+                  onClick={(event) => followLink(event, href)}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex size-10 items-center justify-center rounded-md bg-brand-50 text-brand-600">
+                      <Icon name="users" className="size-5" />
+                    </span>
+                    <Icon
+                      name="arrow"
+                      className="size-4 text-ink-300 transition-colors group-hover:text-brand-600"
+                    />
+                  </div>
+                  <div className="mt-4">
+                    <h2 className="text-body-md font-bold text-ink-900">
+                      {group.name}
+                    </h2>
+                    <p className="mt-1 text-body-xs text-ink-500">
+                      {studentsLabel(group.studentCount)}
+                    </p>
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
 }
 
-// Поле оценки. Компонент пересоздаётся (через key), когда сохранённое значение
-// меняется, поэтому локальный текст всегда начинается с актуальной оценки.
-function GradeCell({
-  value,
-  label,
-  onCommit,
-}: {
-  value: number | undefined;
-  label: string;
-  onCommit: (score: number | null) => Promise<boolean>;
-}) {
-  const initial = value === undefined ? "" : String(value);
-  const [text, setText] = useState(initial);
-  const [invalid, setInvalid] = useState(false);
-  // Escape отменяет ввод: blur срабатывает раньше перерисовки, поэтому нужен флаг, а не state.
-  const cancelled = useRef(false);
+function studentsLabel(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  const word =
+    mod10 === 1 && mod100 !== 11
+      ? "студент"
+      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+        ? "студента"
+        : "студентов";
+  return `${count} ${word}`;
+}
 
-  const commit = async () => {
-    if (cancelled.current) {
-      cancelled.current = false;
-      setText(initial);
-      setInvalid(false);
-      return;
+// ---------- журнал группы ----------
+
+const gradeKey = (studentId: string, slot: string) => `${studentId}:${slot}`;
+
+function GroupJournalView({ groupId }: { groupId: string }) {
+  const [journal, setJournal] = useState<GroupJournal | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    api<GroupJournal>(`/api/journal/groups/${encodeURIComponent(groupId)}`)
+      .then((data) => {
+        if (active) setJournal(data);
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(errorText(error));
+      });
+    return () => {
+      active = false;
+    };
+  }, [groupId]);
+
+  // Оценки по студентам: studentId → (ячейка → балл).
+  const scoresByStudent = useMemo(() => {
+    const grouped = new Map<string, JournalScore[]>();
+    for (const score of journal?.scores ?? []) {
+      const list = grouped.get(score.studentId) ?? [];
+      list.push(score);
+      grouped.set(score.studentId, list);
     }
-    const trimmed = text.trim();
-    if (trimmed === initial) {
-      setText(initial);
-      setInvalid(false);
-      return;
+    return new Map(
+      [...grouped].map(([studentId, list]) => [studentId, toScoreMap(list)]),
+    );
+  }, [journal]);
+
+  // Сначала оценка уходит на сервер, и только потом попадает в таблицу.
+  const setScore = async (
+    studentId: string,
+    slot: string,
+    score: number | null,
+  ): Promise<boolean> => {
+    setActionError("");
+    try {
+      await api("/api/journal/scores", {
+        method: "PUT",
+        body: { studentId, slot, score },
+      });
+    } catch (error) {
+      setActionError(errorText(error));
+      return false;
     }
-    const next = trimmed === "" ? null : /^\d{1,3}$/.test(trimmed) ? Number(trimmed) : NaN;
-    if (next !== null && (Number.isNaN(next) || next < MIN_SCORE || next > MAX_SCORE)) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    if (!(await onCommit(next))) setText(initial);
+    setJournal((current) => {
+      if (!current) return current;
+      const rest = current.scores.filter(
+        (item) => gradeKey(item.studentId, item.slot) !== gradeKey(studentId, slot),
+      );
+      return {
+        ...current,
+        scores: score === null ? rest : [...rest, { studentId, slot, score }],
+      };
+    });
+    return true;
   };
 
   return (
-    <input
-      aria-invalid={invalid}
-      aria-label={label}
-      className={`w-16 rounded-md border px-2 py-1.5 text-center text-body-sm tabular-nums outline-none focus:border-brand-500 ${invalid ? "border-red-400 bg-red-50" : "border-(--color-border)"}`}
-      inputMode="numeric"
-      placeholder="—"
-      title={invalid ? `Введите целое число от ${MIN_SCORE} до ${MAX_SCORE}` : undefined}
-      value={text}
-      onBlur={() => void commit()}
-      onChange={(event) => {
-        setText(event.target.value);
-        setInvalid(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") {
-          cancelled.current = true;
-          event.currentTarget.blur();
-        }
-      }}
-    />
+    <section className={cardClass} aria-labelledby="teacher-journal-title">
+      <a
+        className="inline-flex items-center gap-2 text-body-sm font-semibold text-brand-700 hover:text-brand-900"
+        href={journalPath}
+        onClick={(event) => followLink(event, journalPath)}
+      >
+        <Icon name="arrow" className="size-4 rotate-180" />
+        Все группы
+      </a>
+      <p className="mt-5 text-label font-bold uppercase tracking-wider text-brand-600">
+        Журнал группы
+      </p>
+      <h1
+        className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950"
+        id="teacher-journal-title"
+      >
+        {journal ? journal.group.name : "Журнал"}
+      </h1>
+      <p className="mt-2 max-w-3xl text-body-md text-ink-600">
+        Введите баллы от {MIN_SCORE} до {MAX_SCORE}. Оценка сохраняется, когда
+        вы покидаете ячейку или нажимаете Enter; пустая ячейка снимает оценку.
+        Рейтинг = недели 60% + РК 40%, итоговая = рейтинг 1 30% + рейтинг 2
+        30% + экзамен 40%.
+      </p>
+
+      {(loadError || actionError) && (
+        <p
+          className="mt-5 rounded-lg bg-red-50 p-3 text-body-sm text-red-700"
+          role="alert"
+        >
+          {loadError ? `Не удалось загрузить журнал: ${loadError}` : actionError}
+        </p>
+      )}
+
+      {!journal && !loadError && (
+        <p className="mt-6 text-body-sm text-ink-500" role="status">
+          Загружаем журнал…
+        </p>
+      )}
+      {journal && journal.students.length === 0 && (
+        <p className="mt-6 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
+          В этой группе пока нет студентов. Добавьте их в разделе «Учебные группы».
+        </p>
+      )}
+      {journal && journal.students.length > 0 && (
+        <div className="mt-6 overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-left">
+            <thead>
+              <tr className="text-label font-bold uppercase text-ink-400">
+                <th
+                  className="sticky left-0 z-10 min-w-48 border-b border-(--color-border) bg-white pb-3 pr-4 align-bottom"
+                  rowSpan={2}
+                >
+                  Студент
+                </th>
+                <th
+                  className="border-x border-t border-(--color-border) bg-ink-50 px-2 py-2 text-center"
+                  colSpan={10}
+                >
+                  1 рейтинг · недели 1–8
+                </th>
+                <th
+                  className="border-r border-t border-(--color-border) bg-ink-50 px-2 py-2 text-center"
+                  colSpan={9}
+                >
+                  2 рейтинг · недели 9–15
+                </th>
+                <th
+                  className="min-w-20 border-b border-(--color-border) px-2 pb-3 text-center align-bottom"
+                  rowSpan={2}
+                >
+                  Экзамен
+                </th>
+                <th
+                  className="min-w-20 border-b border-(--color-border) px-2 pb-3 text-center align-bottom"
+                  rowSpan={2}
+                >
+                  Итоговая
+                </th>
+              </tr>
+              <tr className="text-label font-bold uppercase text-ink-400">
+                {journalColumns
+                  .filter((column) => column.group === "rating1" || column.group === "rating2")
+                  .map((column) => (
+                    <th
+                      className={`border-b border-(--color-border) px-1 py-2 text-center align-bottom ${column.compute ? "min-w-24 bg-brand-50 text-brand-700" : column.control ? "min-w-16 bg-warning-50 text-warning-600" : "min-w-16"}`}
+                      key={column.id}
+                    >
+                      {column.header}
+                    </th>
+                  ))}
+              </tr>
+            </thead>
+            <tbody>
+              {journal.students.map((student) => {
+                const scores = scoresByStudent.get(student.id) ?? new Map();
+                return (
+                  <tr key={student.id}>
+                    <th
+                      className="sticky left-0 z-10 border-b border-(--color-border) bg-white py-2 pr-4 text-body-sm font-semibold text-ink-800"
+                      scope="row"
+                    >
+                      {student.name}
+                    </th>
+                    {journalColumns.map((column) =>
+                      column.compute ? (
+                        <td
+                          className={`border-b border-(--color-border) px-2 py-2 text-center text-body-sm font-bold tabular-nums ${column.group === "final" ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700"}`}
+                          key={column.id}
+                        >
+                          {formatScore(column.compute(scores))}
+                        </td>
+                      ) : (
+                        <td
+                          className={`border-b border-(--color-border) px-1 py-2 text-center ${column.control ? "bg-warning-50/70" : ""}`}
+                          key={column.id}
+                        >
+                          <GradeCell
+                            key={String(scores.get(column.slot!) ?? "")}
+                            label={`${student.name}: ${column.label}`}
+                            value={scores.get(column.slot!)}
+                            onCommit={(next) =>
+                              setScore(student.id, column.slot!, next)
+                            }
+                          />
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

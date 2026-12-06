@@ -17,9 +17,12 @@ export const teacherPages = [
   icon: IconName;
 }[];
 
+export const journalPath = "/dashboard/journal";
+
 export type TeacherPage = (typeof teacherPages)[number]["id"];
 
 export function getTeacherPage(pathname: string): TeacherPage {
   const normalized = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  if (normalized.startsWith(journalPath + "/")) return "journal";
   return teacherPages.find((page) => page.path === normalized)?.id ?? "course";
 }

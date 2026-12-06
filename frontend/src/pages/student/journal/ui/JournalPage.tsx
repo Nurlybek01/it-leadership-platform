@@ -1,16 +1,24 @@
 import {
-  averageScore,
-  formatAverage,
-  MAX_SCORE,
-  type MyGrade,
+  finalScore,
+  formatScore,
+  journalColumns,
+  rating1,
+  rating2,
+  toScoreMap,
+  type ColumnGroup,
+  type MyScore,
 } from "../../../../entities/journal/model/types";
 import { useApiData } from "../../../../shared/lib/useApiData";
 
+const sections: { group: ColumnGroup[]; title: string }[] = [
+  { group: ["rating1"], title: "1 рейтинг · недели 1–8" },
+  { group: ["rating2"], title: "2 рейтинг · недели 9–15" },
+  { group: ["exam", "final"], title: "Экзамен и итог" },
+];
+
 export function JournalPage() {
-  const { data: grades, error, loading } = useApiData<MyGrade[]>("/api/journal/my");
-  const scores = (grades ?? []).flatMap((grade) =>
-    grade.score === null ? [] : [grade.score],
-  );
+  const { data, error, loading } = useApiData<MyScore[]>("/api/journal/my");
+  const scores = toScoreMap(data ?? []);
 
   return (
     <section
@@ -27,7 +35,8 @@ export function JournalPage() {
         Журнал
       </h1>
       <p className="mt-2 max-w-2xl text-body-md text-ink-600">
-        Ваши оценки, которые выставил преподаватель. Шкала — от 0 до {MAX_SCORE} баллов.
+        Ваши оценки по неделям, рубежным контролям и экзамену. Баллы — от 0 до
+        100; средние и итоговая считаются автоматически.
       </p>
 
       {loading && (
@@ -40,61 +49,76 @@ export function JournalPage() {
           Не удалось загрузить журнал: {error}
         </p>
       )}
-      {grades && grades.length === 0 && (
-        <p className="mt-8 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
-          Преподаватель пока не завёл записи в журнале.
-        </p>
-      )}
-      {grades && grades.length > 0 && (
+
+      {data && (
         <>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
-            <article className="rounded-xl border border-(--color-border) bg-white p-5 shadow-(--shadow-card)">
-              <div className="size-2.5 rounded-full bg-brand-500" />
-              <p className="mt-5 text-data-xl font-bold text-ink-950">
-                {formatAverage(averageScore(scores))}
-              </p>
-              <p className="mt-1 text-body-sm text-ink-500">Средний балл</p>
-            </article>
-            <article className="rounded-xl border border-(--color-border) bg-white p-5 shadow-(--shadow-card)">
-              <div className="size-2.5 rounded-full bg-success-500" />
-              <p className="mt-5 text-data-xl font-bold text-ink-950">
-                {scores.length} / {grades.length}
-              </p>
-              <p className="mt-1 text-body-sm text-ink-500">Оценок получено</p>
-            </article>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            <Stat color="bg-brand-500" label="Рейтинг 1" value={rating1(scores)} />
+            <Stat color="bg-accent-500" label="Рейтинг 2" value={rating2(scores)} />
+            <Stat color="bg-success-500" label="Итоговая оценка" value={finalScore(scores)} />
           </div>
 
-          <div className="mt-6 overflow-x-auto">
-            <table className="w-full min-w-80 text-left">
-              <thead>
-                <tr className="border-b border-(--color-border) text-label font-bold uppercase text-ink-400">
-                  <th className="pb-3">Работа</th>
-                  <th className="pb-3 text-right">Оценка</th>
-                </tr>
-              </thead>
-              <tbody>
-                {grades.map((grade) => (
-                  <tr
-                    className="border-b border-(--color-border) last:border-0"
-                    key={grade.columnId}
-                  >
-                    <td className="py-3 pr-4 text-body-sm font-semibold text-ink-800">
-                      {grade.title}
-                    </td>
-                    <td className="py-3 text-right text-body-sm font-bold tabular-nums text-ink-900">
-                      {grade.score === null ? (
-                        <span className="font-semibold text-ink-400">—</span>
-                      ) : (
-                        `${grade.score} / ${MAX_SCORE}`
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-6 space-y-6">
+            {sections.map((section) => (
+              <div key={section.title}>
+                <h2 className="text-body-md font-bold text-ink-900">
+                  {section.title}
+                </h2>
+                <table className="mt-2 w-full text-left">
+                  <tbody>
+                    {journalColumns
+                      .filter((column) => section.group.includes(column.group))
+                      .map((column) => {
+                        const value = column.compute
+                          ? column.compute(scores)
+                          : scores.get(column.slot!);
+                        return (
+                          <tr
+                            className={`border-b border-(--color-border) last:border-0 ${column.compute ? "bg-brand-50/60" : column.control ? "bg-warning-50/70" : ""}`}
+                            key={column.id}
+                          >
+                            <td
+                              className={`py-2.5 pl-2 pr-4 text-body-sm ${column.compute ? "font-bold text-brand-700" : "font-semibold text-ink-700"}`}
+                            >
+                              {column.label}
+                            </td>
+                            <td className="py-2.5 pr-2 text-right text-body-sm font-bold tabular-nums text-ink-900">
+                              {value === undefined || value === null ? (
+                                <span className="font-semibold text-ink-400">—</span>
+                              ) : (
+                                formatScore(value)
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            ))}
           </div>
         </>
       )}
     </section>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number | null;
+  color: string;
+}) {
+  return (
+    <article className="rounded-xl border border-(--color-border) bg-white p-5 shadow-(--shadow-card)">
+      <div className={`size-2.5 rounded-full ${color}`} />
+      <p className="mt-5 text-data-xl font-bold text-ink-950">
+        {formatScore(value)}
+      </p>
+      <p className="mt-1 text-body-sm text-ink-500">{label}</p>
+    </article>
   );
 }

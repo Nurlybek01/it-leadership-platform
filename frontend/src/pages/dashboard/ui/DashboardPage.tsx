@@ -141,7 +141,7 @@ export function DashboardPage({ path }: { path: string }) {
                 {teacherPage === "kanban" && <TeacherKanbanPage />}
                 {teacherPage === "tasks" && <TasksPage />}
                 {teacherPage === "students" && <StudentsPage />}
-                {teacherPage === "journal" && <TeacherJournalPage />}
+                {teacherPage === "journal" && <TeacherJournalPage path={path} />}
                 {teacherPage === "groups" && <GroupsPage />}
                 {teacherPage === "teams" && <TeamsPage />}
                 {teacherPage === "chat" && (

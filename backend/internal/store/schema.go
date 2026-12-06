@@ -184,20 +184,15 @@ create table if not exists module_tasks (
 create index if not exists module_tasks_module_idx on module_tasks (module_id);
 `
 
+// Журнал: фиксированная сетка оценок (недели, РК, экзамен), по строке на ячейку.
+// Прежние таблицы journal_columns/journal_grades (свободные колонки) больше не
+// используются, но намеренно не удаляются, чтобы не терять уже введённые оценки.
 const journalSchema = `
-create table if not exists journal_columns (
-  id         uuid primary key default gen_random_uuid(),
-  title      text not null check (char_length(btrim(title)) between 1 and 80),
-  position   int  not null default 0,
-  created_by uuid references users(id) on delete set null,
-  created_at timestamptz not null default now()
-);
-create table if not exists journal_grades (
-  column_id  uuid not null references journal_columns(id) on delete cascade,
+create table if not exists journal_scores (
   student_id uuid not null references users(id) on delete cascade,
+  slot       text not null check (slot ~ '^(w([1-9]|1[0-5])|rk1|rk2|exam)$'),
   score      int  not null check (score between 0 and 100),
   updated_at timestamptz not null default now(),
-  primary key (column_id, student_id)
+  primary key (student_id, slot)
 );
-create index if not exists journal_grades_student_idx on journal_grades (student_id);
 `
