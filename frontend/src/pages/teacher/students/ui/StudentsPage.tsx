@@ -21,15 +21,18 @@ function StudentsPanel({
   isLoading: boolean;
 }) {
   return (
-    <section className="mt-8 rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8">
+    <section className="rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-label font-bold uppercase text-brand-600">
+          <p className="text-label font-bold uppercase tracking-wider text-brand-600">
             Все аккаунты студентов
           </p>
-          <h2 className="mt-2 text-heading-lg font-bold text-ink-950">
+          <h1 className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950">
             Студенты
-          </h2>
+          </h1>
+          <p className="mt-2 max-w-2xl text-body-md text-ink-600">
+            Все зарегистрированные студенты, их учебные группы и направления.
+          </p>
         </div>
         <span className="rounded-pill bg-brand-50 px-3 py-1.5 text-body-xs font-bold text-brand-700">
           Всего: {students.length}

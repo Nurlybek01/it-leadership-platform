@@ -56,24 +56,24 @@ function TeamsPanel({
 
   return (
     <section
-      className="mt-8 rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8"
+      className="rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8"
       aria-labelledby="teacher-teams-title"
     >
-      <p className="text-label font-bold uppercase text-brand-600">
+      <p className="text-label font-bold uppercase tracking-wider text-brand-600">
         Командная работа
       </p>
-      <div className="mt-2 flex items-center justify-between gap-4">
-        <h2
-          className="text-heading-lg font-bold text-ink-950"
+      <div className="mt-3 flex items-center justify-between gap-4">
+        <h1
+          className="font-display text-heading-xl font-bold tracking-tight text-ink-950"
           id="teacher-teams-title"
         >
           Команды студентов
-        </h2>
+        </h1>
         <span className="rounded-pill bg-brand-50 px-3 py-1.5 text-body-xs font-bold text-brand-700">
           {teams.length}
         </span>
       </div>
-      <p className="mt-2 text-body-sm text-ink-500">
+      <p className="mt-2 max-w-2xl text-body-md text-ink-600">
         Здесь отображаются все действующие команды и их состав. История
         сообщений доступна в чате каждой команды.
       </p>
