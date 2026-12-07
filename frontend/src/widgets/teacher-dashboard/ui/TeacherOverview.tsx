@@ -1,6 +1,7 @@
 import type { ModuleTask } from "../../../entities/task/model/types";
 import { navigate } from "../../../shared/lib/router";
 import { useApiData } from "../../../shared/lib/useApiData";
+import { SemesterWeekCard } from "../../../entities/semester/ui/SemesterWeekCard";
 import { Icon } from "../../../shared/ui/Icon";
 import {
   teacherActions,
@@ -36,6 +37,10 @@ export function TeacherOverview({ name }: { name: string }) {
         >
           Добавить проект <Icon name="arrow" className="size-4" />
         </button>
+      </div>
+
+      <div className="mt-8 -mb-2">
+        <SemesterWeekCard editable />
       </div>
 
       <section className="mt-8 rounded-xl bg-linear-to-br from-brand-700 to-brand-500 p-6 text-white shadow-(--shadow-card) sm:p-8">

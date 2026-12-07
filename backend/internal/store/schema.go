@@ -2,7 +2,7 @@ package store
 
 // Схема БД. Применяется при каждом старте (всё идемпотентно: if not exists / do $migration$).
 // Порядок важен: модули ссылаются на users, задания — на модули.
-const schema = coreSchema + modulesSchema + tasksSchema + journalSchema + githubSchema
+const schema = coreSchema + modulesSchema + tasksSchema + journalSchema + githubSchema + settingsSchema
 
 const coreSchema = `
 create table if not exists users (
@@ -241,5 +241,13 @@ create table if not exists team_boards (
   version    int not null default 1,
   updated_at timestamptz not null default now(),
   updated_by uuid references users(id) on delete set null
+);
+`
+
+// Общие настройки платформы (ключ — значение), например дата начала семестра.
+const settingsSchema = `
+create table if not exists app_settings (
+  key   text primary key,
+  value text not null
 );
 `

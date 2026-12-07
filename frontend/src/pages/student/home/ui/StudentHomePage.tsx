@@ -1,6 +1,7 @@
 import type { User } from '../../../../entities/user/model/types'
 import { directionLabels } from '../../../../entities/user/model/directions'
 import { Icon, type IconName } from '../../../../shared/ui/Icon'
+import { SemesterWeekCard } from '../../../../entities/semester/ui/SemesterWeekCard'
 import { allBadges, getEarnedBadges, getLevelInfo, getTotalXp } from '../../achievements/model/achievements'
 
 const staticStats = [
@@ -61,6 +62,8 @@ export function StudentHomePage({ user }: { user: User }) {
           На пути к своей цели
         </span>
       </div>
+
+      <div className="mt-8 -mb-2"><SemesterWeekCard /></div>
 
       <section className="relative mt-8 overflow-hidden rounded-xl bg-gradient-to-br from-brand-700 via-brand-600 to-accent-500 p-6 text-white shadow-[var(--shadow-card)] sm:p-8" aria-labelledby="student-profile-title">
         <div aria-hidden="true" className="absolute -right-12 -top-20 size-64 rounded-full border-[32px] border-white/10" />

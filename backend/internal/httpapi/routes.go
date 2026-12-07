@@ -88,6 +88,10 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/journal/my", student(a.myJournal))
 
 	// Задания
+	// Учебная неделя: дата начала семестра задаётся преподавателем
+	mux.Handle("GET /api/semester", authed(a.getSemester))
+	mux.Handle("PUT /api/semester", teacher(a.setSemester))
+
 	mux.Handle("GET /api/tasks", authed(a.listTasks))
 	mux.Handle("POST /api/tasks", teacher(a.createTask))
 	mux.Handle("PUT /api/tasks/{id}", teacher(a.updateTask))
