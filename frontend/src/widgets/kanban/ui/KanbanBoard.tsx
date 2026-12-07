@@ -92,16 +92,16 @@ export function KanbanBoard({
   const totalCards = columns.reduce((sum, column) => sum + column.cards.length, 0);
 
   return (
-    <section className="mt-8 rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8">
+    <section className="rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-label font-bold uppercase text-brand-600">
+          <p className="text-label font-bold uppercase tracking-wider text-brand-600">
             {eyebrow}
           </p>
-          <h2 className="mt-2 text-heading-lg font-bold text-ink-950">
+          <h1 className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950">
             {title}
-          </h2>
-          <p className="mt-1 text-body-xs text-ink-500">
+          </h1>
+          <p className="mt-2 max-w-2xl text-body-md text-ink-600">
             {totalCards} карточек · перетаскивайте карточки между колонками
           </p>
         </div>

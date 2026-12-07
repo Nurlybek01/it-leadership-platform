@@ -1,101 +1,166 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
+import type { ModuleSummary } from "../../../../entities/module/model/lecture";
+import type { ModuleTask } from "../../../../entities/task/model/types";
+import { api } from "../../../../shared/api/client";
+import { MarkdownEditor } from "../../../../shared/ui/MarkdownEditor";
 import { Modal } from "../../../../shared/ui/Modal";
-import type { Task } from "../../model/teacherStore";
 
+const inputClass =
+  "mt-2 w-full rounded-md border border-(--color-border) px-3 py-2.5 text-body-sm outline-none focus:border-brand-500";
+const labelClass = "block text-body-sm font-semibold text-ink-700";
+
+// task === undefined — создание нового задания, иначе редактирование.
 export function TaskForm({
+  task,
+  modules,
   onClose,
-  onSave,
+  onSaved,
 }: {
+  task?: ModuleTask;
+  modules: ModuleSummary[];
   onClose: () => void;
-  onSave: (task: Omit<Task, "status">) => void;
+  onSaved: () => void;
 }) {
-  const [form, setForm] = useState({
-    title: "",
-    type: "Задание" as Task["type"],
-    module: "Коммуникация",
-    repository: "",
-    dueDate: "",
-  });
+  const [moduleId, setModuleId] = useState(task?.moduleId ?? modules[0]?.id ?? "");
+  const [week, setWeek] = useState(String(task?.week ?? 1));
+  const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [description, setDescription] = useState(task?.description ?? "");
+  const [published, setPublished] = useState(task?.published ?? false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const body = {
+        moduleId,
+        title,
+        description,
+        week: Number(week),
+        dueDate,
+        published,
+      };
+      if (task) await api(`/api/tasks/${task.id}`, { method: "PUT", body });
+      else await api("/api/tasks", { method: "POST", body });
+      onSaved();
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Не удалось сохранить задание.",
+      );
+      setSaving(false);
+    }
+  };
+
   return (
-    <Modal title="Новое задание" onClose={onClose}>
-      <form
-        className="mt-6 space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave({ ...form, dueDate: form.dueDate || "Без срока" });
-        }}
-      >
-        <label className="block text-body-sm font-semibold text-ink-700">
-          Название
-          <input
-            className="mt-2 w-full rounded-md border border-(--color-border) px-3 py-2.5 text-body-sm outline-none focus:border-brand-500"
-            value={form.title}
-            onChange={(event) =>
-              setForm({ ...form, title: event.target.value })
-            }
-            placeholder="Например, Ретроспектива команды"
-            required
-          />
-        </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-body-sm font-semibold text-ink-700">
-            Тип
-            <select
-              className="mt-2 w-full rounded-md border border-(--color-border) bg-white px-3 py-2.5 text-body-sm"
-              value={form.type}
-              onChange={(event) =>
-                setForm({ ...form, type: event.target.value as Task["type"] })
-              }
-            >
-              <option>Задание</option>
-              <option>Лабораторная</option>
-            </select>
+    <Modal
+      onClose={onClose}
+      size="lg"
+      title={task ? "Редактирование задания" : "Новое задание для команд"}
+    >
+      {modules.length === 0 ? (
+        <p className="mt-6 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-600">
+          Сначала создайте хотя бы один модуль во вкладке «Модули»: каждое
+          задание привязывается к модулю.
+        </p>
+      ) : (
+        <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem_11rem]">
+            <label className={labelClass}>
+              Модуль
+              <select
+                className={`${inputClass} bg-white`}
+                onChange={(event) => setModuleId(event.target.value)}
+                required
+                value={moduleId}
+              >
+                {modules.map((module) => (
+                  <option key={module.id} value={module.id}>
+                    {module.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={labelClass}>
+              Неделя
+              <input
+                className={inputClass}
+                max={52}
+                min={1}
+                onChange={(event) => setWeek(event.target.value)}
+                required
+                type="number"
+                value={week}
+              />
+            </label>
+            <label className={labelClass}>
+              Срок сдачи
+              <input
+                className={inputClass}
+                onChange={(event) => setDueDate(event.target.value)}
+                type="date"
+                value={dueDate}
+              />
+            </label>
+          </div>
+
+          <label className={labelClass}>
+            Название
+            <input
+              className={inputClass}
+              maxLength={150}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Например, Устав команды: «Как мы работаем»"
+              required
+              value={title}
+            />
           </label>
-          <label className="block text-body-sm font-semibold text-ink-700">
-            Модуль
-            <select
-              className="mt-2 w-full rounded-md border border-(--color-border) bg-white px-3 py-2.5 text-body-sm"
-              value={form.module}
-              onChange={(event) =>
-                setForm({ ...form, module: event.target.value })
+
+          <div>
+            <label className={labelClass} htmlFor="task-description">
+              Что нужно сделать (Markdown)
+            </label>
+            <MarkdownEditor
+              id="task-description"
+              maxLength={20000}
+              minHeightClass="min-h-64"
+              onChange={setDescription}
+              placeholder={
+                "**Цель.** …\n\n## Шаги\n\n1. …\n2. …\n\n## Что сдать\n\n- …"
               }
-            >
-              <option>Осознанное лидерство</option>
-              <option>Коммуникация</option>
-              <option>Команды и результат</option>
-            </select>
+              value={description}
+            />
+          </div>
+
+          <label className="flex items-center gap-3 text-body-sm font-semibold text-ink-700">
+            <input
+              checked={published}
+              className="size-4 accent-brand-600"
+              onChange={(event) => setPublished(event.target.checked)}
+              type="checkbox"
+            />
+            Опубликовано (видно студентам)
           </label>
-        </div>
-        <label className="block text-body-sm font-semibold text-ink-700">
-          Срок сдачи
-          <input
-            className="mt-2 w-full rounded-md border border-(--color-border) px-3 py-2.5 text-body-sm outline-none focus:border-brand-500"
-            type="date"
-            value={form.dueDate}
-            onChange={(event) =>
-              setForm({ ...form, dueDate: event.target.value })
-            }
-          />
-        </label>
-        <label className="block text-body-sm font-semibold text-ink-700">
-          Репозиторий-шаблон{" "}
-          <span className="font-normal text-ink-400">(необязательно)</span>
-          <input
-            className="mt-2 w-full rounded-md border border-(--color-border) px-3 py-2.5 text-body-sm outline-none focus:border-brand-500"
-            value={form.repository}
-            onChange={(event) =>
-              setForm({ ...form, repository: event.target.value })
-            }
-            placeholder="GitHub будет подключен позже"
-          />
-        </label>
-        <button
-          className="w-full rounded-md bg-brand-600 px-4 py-3 text-body-sm font-bold text-white hover:bg-brand-700"
-          type="submit"
-        >
-          Добавить в курс
-        </button>
-      </form>
+
+          {error && (
+            <p className="text-body-sm text-red-600" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            className="w-full rounded-md bg-brand-600 px-4 py-3 text-body-sm font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={saving}
+            type="submit"
+          >
+            {saving ? "Сохраняем…" : task ? "Сохранить" : "Добавить задание"}
+          </button>
+        </form>
+      )}
     </Modal>
   );
 }

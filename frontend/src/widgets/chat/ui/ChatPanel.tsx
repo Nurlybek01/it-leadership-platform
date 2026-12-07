@@ -157,7 +157,7 @@ export function ChatPanel({
 
   return (
     <section
-      className="mt-8 rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8"
+      className="rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8"
       aria-labelledby="chat-title"
     >
       <p className="text-label font-bold uppercase text-brand-600">

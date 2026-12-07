@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "../../../../entities/user/model/types";
 import { api } from "../../../../shared/api/client";
+import { TeamRepoPanel } from "../../../../entities/github/ui/TeamRepoPanel";
 
 type TeamMember = { id: string; name: string; email: string };
 type StudentTeam = {
@@ -22,7 +23,6 @@ export function TeamPage({ user }: { user: User }) {
   const [email, setEmail] = useState("");
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [error, setError] = useState("");
-  const [leaderError, setLeaderError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -87,19 +87,6 @@ export function TeamPage({ user }: { user: User }) {
     }
   };
 
-  const assignLeader = async (teamId: string, userId: string) => {
-    setLeaderError("");
-    try {
-      await api(`/api/teams/${teamId}/leader`, {
-        method: "PUT",
-        body: { userId },
-      });
-      await loadTeams();
-    } catch (requestError) {
-      setLeaderError(`Не удалось назначить лидера: ${errorMessage(requestError)}`);
-    }
-  };
-
   const createTeam = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsCreating(true);
@@ -139,8 +126,7 @@ export function TeamPage({ user }: { user: User }) {
       <p className="mt-2 text-body-md text-ink-500">
         Создайте команду до 5 человек, включая вас. Приглашать можно любых
         студентов платформы, независимо от учебной группы; участвовать можно в
-        нескольких командах. Участники сами выбирают лидера команды — его видит
-        преподаватель.
+        нескольких командах. Лидера команды назначает преподаватель.
       </p>
 
       {(
@@ -259,11 +245,6 @@ export function TeamPage({ user }: { user: User }) {
                 {teams.length}
               </span>
             </div>
-            {leaderError && (
-              <p className="mt-4 rounded-lg bg-red-50 p-3 text-body-sm text-red-700" role="alert">
-                {leaderError}
-              </p>
-            )}
             {isLoading ? (
               <p className="mt-5 text-body-sm text-ink-500">
                 Загружаем команды…
@@ -285,7 +266,7 @@ export function TeamPage({ user }: { user: User }) {
                     </p>
                     {!team.leaderId && (
                       <p className="mt-2 rounded-lg bg-amber-50 p-2.5 text-body-xs text-amber-800">
-                        Лидер не назначен — выберите одного из участников.
+                        Лидера пока не назначили — это сделает преподаватель.
                       </p>
                     )}
                     <ul className="mt-3 space-y-2">
@@ -309,22 +290,15 @@ export function TeamPage({ user }: { user: User }) {
                               {member.email}
                             </span>
                           </span>
-                          {member.id === team.leaderId ? (
+                          {member.id === team.leaderId && (
                             <span className="ml-auto shrink-0 rounded-full bg-brand-600 px-2.5 py-1 text-[10px] font-bold text-white">
                               Лидер
                             </span>
-                          ) : (
-                            <button
-                              className="ml-auto shrink-0 rounded-md border border-brand-200 px-2.5 py-1 text-[11px] font-semibold text-brand-700 transition hover:bg-brand-50"
-                              onClick={() => void assignLeader(team.id, member.id)}
-                              type="button"
-                            >
-                              Назначить лидером
-                            </button>
                           )}
                         </li>
                       ))}
                     </ul>
+                    <TeamRepoPanel currentUserId={user.id} teamId={team.id} />
                   </li>
                 ))}
               </ul>

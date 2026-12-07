@@ -5,7 +5,6 @@ import { navigate } from "../../../shared/lib/router";
 import { Icon } from "../../../shared/ui/Icon";
 import { AchievementsPage } from "../../student/achievements/ui/AchievementsPage";
 import { StudentHomePage } from "../../student/home/ui/StudentHomePage";
-import { ProjectsPage } from "../../student/projects/ui/ProjectsPage";
 import { KanbanPage } from "../../student/kanban/ui/KanbanPage";
 import { ProfilePage } from "../../student/profile/ui/ProfilePage";
 import { TeamPage } from "../../student/team/ui/TeamPage";
@@ -13,7 +12,7 @@ import { ChatPanel } from "../../../widgets/chat/ui/ChatPanel";
 import { getStudentPage, profilePath } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
 import { TeacherOverview } from "../../../widgets/teacher-dashboard/ui/TeacherOverview";
-import { TeacherTabs } from "../../../widgets/teacher-dashboard/ui/TeacherTabs";
+import { TeacherSidebar } from "../../../widgets/teacher-dashboard/ui/TeacherSidebar";
 import { useChatUnreadCounts } from "../../../widgets/chat/ui/useChatUnreadCounts";
 import { CoursePage } from "../../teacher/course/ui/CoursePage";
 import { KanbanPage as TeacherKanbanPage } from "../../teacher/kanban/ui/KanbanPage";
@@ -22,8 +21,16 @@ import { StudentsPage } from "../../teacher/students/ui/StudentsPage";
 import { GroupsPage } from "../../teacher/groups/ui/GroupsPage";
 import { TeamsPage } from "../../teacher/teams/ui/TeamsPage";
 import { ChatPage as TeacherChatPage } from "../../teacher/chat/ui/ChatPage";
+import { JournalPage as TeacherJournalPage } from "../../teacher/journal/ui/JournalPage";
+import { JournalPage as StudentJournalPage } from "../../student/journal/ui/JournalPage";
 import { TasksPage } from "../../teacher/tasks/ui/TasksPage";
 import { getTeacherPage } from "../../teacher/model/routes";
+
+const ProjectsPage = lazy(() =>
+  import("../../student/projects/ui/ProjectsPage").then((module) => ({
+    default: module.ProjectsPage,
+  })),
+);
 
 const ModulesPage = lazy(() =>
   import("../../student/modules/ui/ModulesPage").then((module) => ({
@@ -116,34 +123,35 @@ export function DashboardPage({ path }: { path: string }) {
             {unreadError}
           </p>
         )}
-        <div
-          className={
-            auth.user.role === "student"
-              ? "grid items-stretch gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7"
-              : ""
-          }
-        >
+        <div className="grid items-stretch gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-7">
           {auth.user.role === "teacher" ? (
             <>
-              <TeacherOverview name={auth.user.name} />
-              <TeacherTabs
+              <TeacherSidebar
                 activePage={teacherPage}
                 unreadCount={totalUnreadCount}
               />
-              {teacherPage === "course" && <CoursePage />}
-              {teacherPage === "modules" && <TeacherModulesPage />}
-              {teacherPage === "kanban" && <TeacherKanbanPage />}
-              {teacherPage === "tasks" && <TasksPage />}
-              {teacherPage === "students" && <StudentsPage />}
-              {teacherPage === "groups" && <GroupsPage />}
-              {teacherPage === "teams" && <TeamsPage />}
-              {teacherPage === "chat" && (
-                <TeacherChatPage
-                  user={auth.user}
-                  unreadCounts={unreadCounts}
-                  onMessagesRead={refreshUnreadCounts}
-                />
-              )}
+              <div className="min-w-0">
+                {teacherPage === "course" && (
+                  <>
+                    <TeacherOverview name={auth.user.name} />
+                    <CoursePage />
+                  </>
+                )}
+                {teacherPage === "modules" && <TeacherModulesPage />}
+                {teacherPage === "kanban" && <TeacherKanbanPage />}
+                {teacherPage === "tasks" && <TasksPage />}
+                {teacherPage === "students" && <StudentsPage />}
+                {teacherPage === "journal" && <TeacherJournalPage path={path} />}
+                {teacherPage === "groups" && <GroupsPage />}
+                {teacherPage === "teams" && <TeamsPage />}
+                {teacherPage === "chat" && (
+                  <TeacherChatPage
+                    user={auth.user}
+                    unreadCounts={unreadCounts}
+                    onMessagesRead={refreshUnreadCounts}
+                  />
+                )}
+              </div>
             </>
           ) : (
             <>
@@ -164,8 +172,19 @@ export function DashboardPage({ path }: { path: string }) {
                     <ModulesPage path={path} />
                   </Suspense>
                 )}
-                {studentPage === "projects" && <ProjectsPage />}
+                {studentPage === "projects" && (
+                  <Suspense
+                    fallback={
+                      <p className="text-body-sm text-ink-500" role="status">
+                        Загружаем проекты…
+                      </p>
+                    }
+                  >
+                    <ProjectsPage />
+                  </Suspense>
+                )}
                 {studentPage === "kanban" && <KanbanPage />}
+                {studentPage === "journal" && <StudentJournalPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
                 {studentPage === "chat" && (
                   <ChatPanel

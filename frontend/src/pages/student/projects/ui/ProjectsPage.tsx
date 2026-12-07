@@ -1,44 +1,48 @@
 import { useState } from "react";
-import { modules } from "../../../../entities/module/model/catalog";
+import {
+  formatDue,
+  isOverdue,
+  type ModuleTask,
+} from "../../../../entities/task/model/types";
 import { navigate } from "../../../../shared/lib/router";
+import { useApiData } from "../../../../shared/lib/useApiData";
 import { Icon } from "../../../../shared/ui/Icon";
-import { teamProjects } from "../model/projects";
+import { Markdown } from "../../../../shared/ui/Markdown";
 
-function SectionTitle({ children }: { children: string }) {
-  return (
-    <p className="text-label font-bold uppercase tracking-wider text-ink-400">
-      {children}
-    </p>
-  );
+type ModuleGroup = { moduleId: string; moduleTitle: string; tasks: ModuleTask[] };
+
+// API отдаёт задания уже в порядке «модуль → неделя», поэтому группируем по ходу списка.
+function groupByModule(tasks: ModuleTask[]): ModuleGroup[] {
+  const groups: ModuleGroup[] = [];
+  for (const task of tasks) {
+    const last = groups[groups.length - 1];
+    if (last?.moduleId === task.moduleId) last.tasks.push(task);
+    else
+      groups.push({
+        moduleId: task.moduleId,
+        moduleTitle: task.moduleTitle,
+        tasks: [task],
+      });
+  }
+  return groups;
 }
 
 export function ProjectsPage() {
-  const [done, setDone] = useState<Record<string, boolean>>({});
-  const [openIds, setOpenIds] = useState<Set<string>>(
-    () => new Set(teamProjects.map((project) => project.moduleId)),
-  );
+  const { data: tasks, error, loading } = useApiData<ModuleTask[]>("/api/tasks");
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set());
 
-  const toggleStep = (key: string) =>
-    setDone((current) => ({ ...current, [key]: !current[key] }));
-
-  const toggleOpen = (id: string) =>
+  const toggle = (id: string) =>
     setOpenIds((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;
     });
 
-  const orderedProjects = [...teamProjects].sort((first, second) => {
-    const order = (id: string) =>
-      modules.find((module) => module.id === id)?.order ?? 99;
-    return order(first.moduleId) - order(second.moduleId);
-  });
-
-  const totalSteps = orderedProjects.reduce(
-    (sum, project) => sum + project.steps.length,
-    0,
-  );
-  const doneSteps = Object.values(done).filter(Boolean).length;
+  const groups = groupByModule(tasks ?? []);
+  // первое задание раскрыто по умолчанию, пока студент сам ничего не открывал
+  const firstId = tasks?.[0]?.id;
+  const isOpen = (id: string) =>
+    openIds.size === 0 && id === firstId ? true : openIds.has(id);
 
   return (
     <section
@@ -55,170 +59,113 @@ export function ProjectsPage() {
         Командные проекты
       </h1>
       <p className="mt-2 max-w-2xl text-body-md text-ink-600">
-        По одному практическому заданию для команды на каждый модуль. Изучите
-        лекции, соберите группу и пройдите шаги по порядку.
+        Задания для команды по неделям. Каждое относится к модулю: сначала
+        изучите лекцию, затем выполните задание вместе с командой.
       </p>
 
-      <div className="mt-6 flex items-center gap-4 rounded-lg bg-ink-50 p-4">
-        <div className="h-2 flex-1 overflow-hidden rounded-pill bg-ink-100">
-          <div
-            className="h-full rounded-pill bg-brand-500 transition-all"
-            style={{ width: `${(doneSteps / totalSteps) * 100}%` }}
-          />
-        </div>
-        <span className="text-body-xs font-bold text-ink-600">
-          {doneSteps} из {totalSteps} шагов
-        </span>
-      </div>
+      {loading && (
+        <p className="mt-8 text-body-sm text-ink-500" role="status">
+          Загружаем задания…
+        </p>
+      )}
+      {error && (
+        <p className="mt-8 text-body-sm text-red-600" role="alert">
+          Не удалось загрузить задания: {error}
+        </p>
+      )}
+      {tasks && tasks.length === 0 && (
+        <p className="mt-8 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
+          Преподаватель пока не опубликовал задания.
+        </p>
+      )}
 
-      <div className="mt-8 space-y-5">
-        {orderedProjects.map((project) => {
-          const module = modules.find((item) => item.id === project.moduleId);
-          const isOpen = openIds.has(project.moduleId);
-          const projectDone = project.steps.filter(
-            (_, index) => done[`${project.moduleId}:${index}`],
-          ).length;
-          const modulePath = `/dashboard/modules/${project.moduleId}`;
-
-          return (
-            <article
-              className="rounded-xl border border-(--color-border)"
-              key={project.moduleId}
-            >
-              <button
-                aria-expanded={isOpen}
-                className="flex w-full items-start gap-4 p-5 text-left"
-                onClick={() => toggleOpen(project.moduleId)}
+      <div className="mt-8 space-y-8">
+        {groups.map((group) => (
+          <section key={group.moduleId} aria-label={group.moduleTitle}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-heading-md font-bold text-ink-900">
+                {group.moduleTitle}
+              </h2>
+              <a
+                className="inline-flex items-center gap-1.5 text-body-xs font-semibold text-brand-700 hover:text-brand-900"
+                href={`/dashboard/modules/${group.moduleId}`}
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  navigate(`/dashboard/modules/${group.moduleId}`);
+                }}
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-body-sm font-bold text-brand-700">
-                  {module?.order}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-body-xs font-bold uppercase text-brand-600">
-                    Модуль: {module?.title}
-                  </span>
-                  <span className="mt-1 block text-heading-md font-bold text-ink-950">
-                    {project.title}
-                  </span>
-                  <span className="mt-1 block text-body-sm text-ink-600">
-                    {project.goal}
-                  </span>
-                </span>
-                <span className="shrink-0 rounded-pill bg-brand-50 px-3 py-1 text-body-xs font-bold text-brand-700">
-                  {projectDone}/{project.steps.length}
-                </span>
-              </button>
+                Лекция модуля
+                <Icon name="arrow" className="size-3.5" />
+              </a>
+            </div>
 
-              {isOpen && (
-                <div className="space-y-6 border-t border-(--color-border) bg-ink-50/50 p-5 sm:p-6">
-                  <div className="rounded-lg border border-dashed border-brand-200 bg-brand-50 p-4">
-                    <p className="text-body-sm font-bold text-brand-900">
-                      Сценарий
-                    </p>
-                    <p className="mt-1 text-body-sm leading-relaxed text-brand-800">
-                      {project.scenario}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-3 text-body-xs font-semibold text-ink-600">
-                    <span className="rounded-md bg-white px-3 py-1.5">
-                      Время: {project.duration}
-                    </span>
-                    <span className="rounded-md bg-white px-3 py-1.5">
-                      Команда: {project.teamSize}
-                    </span>
-                  </div>
-
-                  <div>
-                    <SectionTitle>Роли в команде</SectionTitle>
-                    <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {project.roles.map((role) => (
-                        <li
-                          className="rounded-lg border border-(--color-border) bg-white p-3"
-                          key={role.role}
-                        >
-                          <p className="text-body-sm font-bold text-ink-800">
-                            {role.role}
-                          </p>
-                          <p className="mt-0.5 text-body-xs text-ink-500">
-                            {role.duty}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div>
-                    <SectionTitle>Шаги</SectionTitle>
-                    <ul className="mt-2 space-y-2">
-                      {project.steps.map((step, index) => {
-                        const key = `${project.moduleId}:${index}`;
-                        return (
-                          <li key={key}>
-                            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-(--color-border) bg-white p-3">
-                              <input
-                                checked={Boolean(done[key])}
-                                className="mt-1 size-4 accent-brand-600"
-                                onChange={() => toggleStep(key)}
-                                type="checkbox"
-                              />
-                              <span
-                                className={`text-body-sm ${done[key] ? "text-ink-400 line-through" : "text-ink-800"}`}
-                              >
-                                <span className="font-bold">{index + 1}.</span>{" "}
-                                {step}
-                              </span>
-                            </label>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <div>
-                      <SectionTitle>Что сдать</SectionTitle>
-                      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-body-sm text-ink-700">
-                        {project.deliverables.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <SectionTitle>Критерии оценки</SectionTitle>
-                      <ul className="mt-2 space-y-1.5 text-body-sm text-ink-700">
-                        {project.criteria.map((item) => (
-                          <li className="flex items-start gap-2" key={item}>
-                            <Icon
-                              name="check"
-                              className="mt-0.5 size-4 shrink-0 text-success-500"
-                            />
-                            {item}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  <a
-                    className="inline-flex items-center gap-2 text-body-sm font-bold text-brand-700 hover:text-brand-900"
-                    href={modulePath}
-                    onClick={(event) => {
-                      if (event.button !== 0 || event.metaKey || event.ctrlKey)
-                        return;
-                      event.preventDefault();
-                      navigate(modulePath);
-                    }}
+            <ul className="mt-3 space-y-3">
+              {group.tasks.map((task) => {
+                const open = isOpen(task.id);
+                const overdue = isOverdue(task);
+                return (
+                  <li
+                    className="rounded-xl border border-(--color-border)"
+                    key={task.id}
                   >
-                    Открыть лекции модуля
-                    <Icon name="arrow" className="size-4" />
-                  </a>
-                </div>
-              )}
-            </article>
-          );
-        })}
+                    <button
+                      aria-expanded={open}
+                      className="flex w-full flex-wrap items-center gap-3 p-4 text-left sm:flex-nowrap"
+                      onClick={() => toggle(task.id)}
+                    >
+                      <span className="shrink-0 rounded-md bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700">
+                        Неделя {task.week}
+                      </span>
+                      <span className="min-w-0 flex-1 text-body-md font-bold text-ink-900">
+                        {task.title}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${overdue ? "bg-ink-100 text-ink-500" : "bg-warning-50 text-warning-600"}`}
+                      >
+                        {task.dueDate
+                          ? overdue
+                            ? `Срок прошёл · ${formatDue(task.dueDate)}`
+                            : `до ${formatDue(task.dueDate)}`
+                          : "Без срока"}
+                      </span>
+                      <Icon
+                        name="arrow"
+                        className={`size-4 shrink-0 text-ink-400 transition-transform ${open ? "rotate-90" : ""}`}
+                      />
+                    </button>
+                    {open && (
+                      <div className="border-t border-(--color-border) p-5 sm:p-6">
+                        {task.description.trim() ? (
+                          <Markdown>{task.description}</Markdown>
+                        ) : (
+                          <p className="text-body-sm text-ink-500">
+                            Подробное описание пока не добавлено.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
+
+      {tasks && tasks.length > 0 && (
+        <p className="mt-8 rounded-lg bg-ink-50 p-3 text-body-xs text-ink-500">
+          GitHub-репозиторий вашей команды для каждого модуля появится здесь
+          после подключения интеграции.
+        </p>
+      )}
     </section>
   );
 }

@@ -1,4 +1,6 @@
+import type { ModuleTask } from "../../../entities/task/model/types";
 import { navigate } from "../../../shared/lib/router";
+import { useApiData } from "../../../shared/lib/useApiData";
 import { Icon } from "../../../shared/ui/Icon";
 import {
   teacherActions,
@@ -7,7 +9,8 @@ import {
 } from "../../../pages/teacher/model/teacherStore";
 
 export function TeacherOverview({ name }: { name: string }) {
-  const { course, tasks } = useTeacherState();
+  const { course, tasksVersion } = useTeacherState();
+  const { data: tasks } = useApiData<ModuleTask[]>("/api/tasks", tasksVersion);
   const { students, studentsLoading } = useTeacherStudents();
 
   return (
@@ -62,9 +65,7 @@ export function TeacherOverview({ name }: { name: string }) {
         />
         <Stat value="78%" label="Средний прогресс" color="bg-accent-500" />
         <Stat
-          value={String(
-            tasks.filter((task) => task.status === "Опубликовано").length,
-          )}
+          value={tasks ? String(tasks.filter((task) => task.published).length) : "…"}
           label="Активных заданий"
           color="bg-success-500"
         />

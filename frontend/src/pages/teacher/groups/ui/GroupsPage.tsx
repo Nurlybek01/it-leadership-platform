@@ -171,23 +171,26 @@ function GroupsPanel({
 
   return (
     <section
-      className="mt-8 rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8"
+      className="rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8"
       aria-labelledby="teacher-groups-title"
     >
-      <p className="text-label font-bold uppercase text-brand-600">
-        Учебные группы
+      <p className="text-label font-bold uppercase tracking-wider text-brand-600">
+        Раздел преподавателя
       </p>
-      <div className="mt-2 flex items-center justify-between gap-4">
-        <h2
-          className="text-heading-lg font-bold text-ink-950"
+      <div className="mt-3 flex items-center justify-between gap-4">
+        <h1
+          className="font-display text-heading-xl font-bold tracking-tight text-ink-950"
           id="teacher-groups-title"
         >
           Учебные группы
-        </h2>
+        </h1>
         <span className="rounded-pill bg-brand-50 px-3 py-1.5 text-body-xs font-bold text-brand-700">
           {groups.length}
         </span>
       </div>
+      <p className="mt-2 max-w-2xl text-body-md text-ink-600">
+        Составьте учебные группы из студентов. Студент может состоять только в одной группе.
+      </p>
 
       <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <form
