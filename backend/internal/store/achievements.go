@@ -2,9 +2,83 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 )
+
+const (
+	collectionAchievementThreshold = 10
+	masterAchievementXPThreshold   = 1600
+	collectorAchievementDownloads  = 5
+)
+
+var achievementXP = map[string]int{
+	"first-sprint":       100,
+	"all-hands":          150,
+	"gatekeeper":         150,
+	"knowledge-keeper":   120,
+	"lifeline":           150,
+	"role-master":        250,
+	"zero-warnings":      120,
+	"atomic":             100,
+	"review-master":      120,
+	"green-build":        120,
+	"no-leaks":           300,
+	"no-panic":           100,
+	"in-flow":            200,
+	"theory-practice":    100,
+	"high-bar":           200,
+	"numero-uno":         300,
+	"intro":              50,
+	"first-lecture":      50,
+	"cinema":             75,
+	"all-lectures":       200,
+	"collector":          75,
+	"team-builder":       100,
+	"collection":         250,
+	"master":             500,
+	"contributor-bronze": 50,
+	"contributor-silver": 150,
+	"contributor-gold":   400,
+	"reviewer-bronze":    50,
+	"reviewer-silver":    150,
+	"reviewer-gold":      400,
+	"sprinter-bronze":    100,
+	"sprinter-silver":    250,
+	"sprinter-gold":      500,
+	"night-owl":          25,
+	"necromancer":        200,
+	"refactor":           150,
+	"friday-evening":     25,
+	"dark-horse":         200,
+}
+
+var achievementBonusPoints = map[string]int{
+	"collector":  75,
+	"collection": 250,
+	"master":     500,
+}
+
+func metaAchievements(earnedIDs []string) []string {
+	earned := make(map[string]struct{}, len(earnedIDs))
+	totalXP := 0
+	for _, id := range earnedIDs {
+		earned[id] = struct{}{}
+		totalXP += achievementXP[id]
+	}
+
+	var awards []string
+	if _, ok := earned["collection"]; !ok && len(earned) >= collectionAchievementThreshold {
+		awards = append(awards, "collection")
+		earned["collection"] = struct{}{}
+		totalXP += achievementXP["collection"]
+	}
+	if _, ok := earned["master"]; !ok && totalXP >= masterAchievementXPThreshold {
+		awards = append(awards, "master")
+	}
+	return awards
+}
 
 func awardProfileAchievement(ctx context.Context, tx pgx.Tx, userID string) error {
 	var complete bool
@@ -34,7 +108,43 @@ func awardAchievement(ctx context.Context, tx pgx.Tx, userID, badgeID string, po
 		`insert into student_achievements (user_id, badge_id, points)
 		 values ($1, $2, $3) on conflict (user_id, badge_id) do nothing`,
 		userID, badgeID, points)
-	return err
+	if err != nil {
+		return err
+	}
+	return syncMetaAchievements(ctx, tx, userID)
+}
+
+func syncMetaAchievements(ctx context.Context, tx pgx.Tx, userID string) error {
+	rows, err := tx.Query(ctx,
+		`select badge_id from student_achievements where user_id = $1`,
+		userID)
+	if err != nil {
+		return err
+	}
+	var earnedIDs []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		earnedIDs = append(earnedIDs, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+
+	for _, badgeID := range metaAchievements(earnedIDs) {
+		if _, err := tx.Exec(ctx,
+			`insert into student_achievements (user_id, badge_id, points)
+			 values ($1, $2, $3) on conflict (user_id, badge_id) do nothing`,
+			userID, badgeID, achievementBonusPoints[badgeID]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Store) AchievementsForUser(ctx context.Context, userID string) ([]string, error) {
@@ -66,6 +176,61 @@ func (s *Store) SyncProfileAchievement(ctx context.Context, userID string) error
 
 	if err := awardProfileAchievement(ctx, tx, userID); err != nil {
 		return err
+	}
+	if err := syncMetaAchievements(ctx, tx, userID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) RecordMaterialDownload(ctx context.Context, userID, attachmentID string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	var lockedID string
+	if err := tx.QueryRow(ctx,
+		`select id::text from users where id::text = $1 and role = 'student' for update`,
+		userID,
+	).Scan(&lockedID); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+
+	var storedID string
+	if err := tx.QueryRow(ctx,
+		`select id::text from module_attachments
+		 where id::text = $1 and kind = 'file' and stored_name <> ''`,
+		attachmentID,
+	).Scan(&storedID); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `
+		insert into student_downloaded_attachments (user_id, attachment_id)
+		values ($1, $2)
+		on conflict (user_id, attachment_id) do nothing`,
+		userID, storedID,
+	); err != nil {
+		return err
+	}
+
+	var downloadCount int
+	if err := tx.QueryRow(ctx,
+		`select count(*)::int from student_downloaded_attachments where user_id = $1`,
+		userID,
+	).Scan(&downloadCount); err != nil {
+		return err
+	}
+	if downloadCount >= collectorAchievementDownloads {
+		if err := awardAchievement(ctx, tx, userID, "collector", achievementBonusPoints["collector"]); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
 }

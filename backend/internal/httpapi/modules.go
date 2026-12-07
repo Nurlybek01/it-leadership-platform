@@ -26,7 +26,8 @@ func (a *API) listModules(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) getModule(w http.ResponseWriter, r *http.Request) {
-	onlyPublished := userFromContext(r.Context()).Role != store.RoleTeacher
+	user := userFromContext(r.Context())
+	onlyPublished := user.Role != store.RoleTeacher
 	m, err := a.store.ModuleByID(r.Context(), r.PathValue("id"), onlyPublished)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "модуль не найден")
@@ -35,7 +36,7 @@ func (a *API) getModule(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	m.Attachments = a.withURLs(m.Attachments)
+	m.Attachments = a.withURLs(m.Attachments, user)
 	writeJSON(w, http.StatusOK, m)
 }
 
@@ -106,7 +107,7 @@ func (a *API) updateModule(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	m.Attachments = a.withURLs(m.Attachments)
+	m.Attachments = a.withURLs(m.Attachments, userFromContext(r.Context()))
 	writeJSON(w, http.StatusOK, m)
 }
 

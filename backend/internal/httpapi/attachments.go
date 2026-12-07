@@ -188,7 +188,7 @@ func (a *API) saveUpload(w http.ResponseWriter, r *http.Request, moduleID, kind,
 		}
 		return
 	}
-	writeJSON(w, http.StatusCreated, a.withURLs([]store.Attachment{att})[0])
+	writeJSON(w, http.StatusCreated, a.withURLs([]store.Attachment{att}, userFromContext(r.Context()))[0])
 }
 
 func truncateRunes(s string, n int) string {
@@ -224,7 +224,7 @@ func (a *API) addVideoLink(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, a.withURLs([]store.Attachment{att})[0])
+	writeJSON(w, http.StatusCreated, a.withURLs([]store.Attachment{att}, userFromContext(r.Context()))[0])
 }
 
 func (a *API) deleteAttachment(w http.ResponseWriter, r *http.Request) {
@@ -269,6 +269,13 @@ func (a *API) serveFile(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		serverError(w, err)
 		return
+	}
+	userID := r.URL.Query().Get("uid")
+	if userID != "" && att.Kind == store.KindFile && r.Method == http.MethodGet {
+		if err := a.store.RecordMaterialDownload(r.Context(), userID, att.ID); err != nil {
+			serverError(w, err)
+			return
+		}
 	}
 
 	ext := strings.ToLower(filepath.Ext(att.StoredName))
