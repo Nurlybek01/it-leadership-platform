@@ -70,3 +70,62 @@ func (a *API) updateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, u)
 }
+
+const (
+	maxPositionLen = 100
+	maxContactsLen = 300
+)
+
+type teacherProfileRequest struct {
+	Name       string `json:"name"`
+	Nickname   string `json:"nickname"`
+	Position   string `json:"position"`
+	Department string `json:"department"`
+	Contacts   string `json:"contacts"`
+	Bio        string `json:"bio"`
+}
+
+// updateTeacherProfile сохраняет профиль преподавателя: кроме общих полей — должность,
+// кафедру/дисциплину и контакты для связи.
+func (a *API) updateTeacherProfile(w http.ResponseWriter, r *http.Request) {
+	me := userFromContext(r.Context())
+	var req teacherProfileRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	p := store.TeacherProfile{
+		Name:       strings.TrimSpace(req.Name),
+		Nickname:   strings.TrimSpace(req.Nickname),
+		Position:   strings.TrimSpace(req.Position),
+		Department: strings.TrimSpace(req.Department),
+		Contacts:   strings.TrimSpace(req.Contacts),
+		Bio:        strings.TrimSpace(req.Bio),
+	}
+	switch {
+	case p.Name == "" || utf8.RuneCountInString(p.Name) > 100:
+		writeError(w, http.StatusBadRequest, "ФИО должно содержать от 1 до 100 символов")
+		return
+	case p.Nickname != "" && !nicknameRe.MatchString(p.Nickname):
+		writeError(w, http.StatusBadRequest, "ник: 2–30 символов, только буквы, цифры, «_», «.» и «-»")
+		return
+	case utf8.RuneCountInString(p.Position) > maxPositionLen:
+		writeError(w, http.StatusBadRequest, "должность не должна быть длиннее 100 символов")
+		return
+	case utf8.RuneCountInString(p.Department) > maxPositionLen:
+		writeError(w, http.StatusBadRequest, "кафедра / дисциплина не должны быть длиннее 100 символов")
+		return
+	case utf8.RuneCountInString(p.Contacts) > maxContactsLen:
+		writeError(w, http.StatusBadRequest, "контакты не должны быть длиннее 300 символов")
+		return
+	case utf8.RuneCountInString(p.Bio) > maxBioLen:
+		writeError(w, http.StatusBadRequest, "описание не должно быть длиннее 500 символов")
+		return
+	}
+
+	u, err := a.store.UpdateTeacherProfile(r.Context(), me.ID, p)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, u)
+}

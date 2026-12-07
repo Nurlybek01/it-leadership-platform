@@ -18,6 +18,10 @@ alter table users add column if not exists nickname    text not null default '';
 alter table users add column if not exists bio         text not null default '';
 alter table users add column if not exists study_group text not null default '';
 alter table users add column if not exists direction   text not null default '';
+-- Поля профиля преподавателя.
+alter table users add column if not exists job_title   text not null default '';
+alter table users add column if not exists department  text not null default '';
+alter table users add column if not exists contacts    text not null default '';
 
 create table if not exists student_groups (
   id         uuid primary key default gen_random_uuid(),

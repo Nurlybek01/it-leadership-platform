@@ -22,6 +22,7 @@ func (a *API) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", a.login)
 	mux.Handle("GET /api/me", authed(a.me))
 	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
+	mux.Handle("PUT /api/me/teacher-profile", teacher(a.updateTeacherProfile))
 
 	// GitHub: статус интеграции, привязка аккаунта студента
 	mux.Handle("GET /api/github/status", authed(a.githubStatus))
