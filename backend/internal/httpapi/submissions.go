@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"backend/internal/store"
@@ -136,4 +137,43 @@ func (a *API) reviewSubmission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+type notificationsResponse struct {
+	Now         time.Time          `json:"now"`
+	Pending     int                `json:"pending"`
+	Submissions []store.Submission `json:"submissions"`
+}
+
+// teacherNotifications — для всплывающих уведомлений: сдачи, пришедшие после ?after=.
+// Без after отдаёт только метку времени и число работ на проверке (первый запрос после входа).
+func (a *API) teacherNotifications(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	pending, err := a.store.PendingSubmissionCount(ctx)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	res := notificationsResponse{Pending: pending, Submissions: []store.Submission{}}
+	if raw := r.URL.Query().Get("after"); raw != "" {
+		after, perr := time.Parse(time.RFC3339Nano, raw)
+		if perr != nil {
+			writeError(w, http.StatusBadRequest, "after: время в формате RFC 3339")
+			return
+		}
+		list, now, err := a.store.SubmissionsSince(ctx, after)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		res.Submissions, res.Now = list, now
+	} else {
+		now, err := a.store.Now(ctx)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		res.Now = now
+	}
+	writeJSON(w, http.StatusOK, res)
 }

@@ -12,6 +12,7 @@ import { getStudentPage, profilePath } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
 import { TeacherOverview } from "../../../widgets/teacher-dashboard/ui/TeacherOverview";
 import { TeacherSidebar } from "../../../widgets/teacher-dashboard/ui/TeacherSidebar";
+import { TeacherNotifications } from "../../../widgets/notifications/ui/TeacherNotifications";
 import { useChatUnreadCounts } from "../../../widgets/chat/ui/useChatUnreadCounts";
 import { CoursePage } from "../../teacher/course/ui/CoursePage";
 import { ModulesPage as TeacherModulesPage } from "../../teacher/modules/ui/ModulesPage";
@@ -198,6 +199,7 @@ export function DashboardPage({ path }: { path: string }) {
           )}
         </div>
       </div>
+      {auth.user.role === "teacher" && <TeacherNotifications key={auth.user.id} />}
     </main>
   );
 }

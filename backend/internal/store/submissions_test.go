@@ -91,3 +91,49 @@ func TestSubmissions(t *testing.T) {
 		t.Fatal("студент не определился")
 	}
 }
+
+func TestSubmissionsSince(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL не задан")
+	}
+	ctx := context.Background()
+	s, err := Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	u, _ := s.CreateUser(ctx, "Dan", "since-dan@example.com", "h", RoleStudent)
+	teamID, err := s.CreateTeam(ctx, "SinceTeam", u.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasks, _ := s.ListTasks(ctx, false)
+	taskID := tasks[len(tasks)-1].ID
+	if _, err := s.pool.Exec(ctx, `update module_tasks set published = true where id::text = $1`, taskID); err != nil {
+		t.Fatal(err)
+	}
+
+	before, err := s.Now(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SubmitWork(ctx, taskID, teamID, u.ID, "https://a.b", ""); err != nil {
+		t.Fatal(err)
+	}
+	list, now, err := s.SubmissionsSince(ctx, before)
+	if err != nil || len(list) != 1 || list[0].TeamName != "SinceTeam" {
+		t.Fatalf("после сдачи: %+v, %v", list, err)
+	}
+	if again, _, _ := s.SubmissionsSince(ctx, now); len(again) != 0 {
+		t.Fatalf("старая сдача пришла повторно: %+v", again)
+	}
+	// принятая работа уведомлений не создаёт
+	if err := s.ReviewSubmission(ctx, list[0].ID, SubmissionAccepted, ""); err != nil {
+		t.Fatal(err)
+	}
+	if done, _, _ := s.SubmissionsSince(ctx, before); len(done) != 0 {
+		t.Fatalf("проверенная работа в уведомлениях: %+v", done)
+	}
+}

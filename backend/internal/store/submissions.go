@@ -136,3 +136,27 @@ func (s *Store) ReviewSubmission(ctx context.Context, id, status, comment string
 	}
 	return err
 }
+
+// SubmissionsSince возвращает работы, поступившие на проверку (новые и пересданные) после since,
+// и текущее время БД — им клиент отмечает, до какого момента он уже всё видел.
+func (s *Store) SubmissionsSince(ctx context.Context, since time.Time) ([]Submission, time.Time, error) {
+	now, err := s.Now(ctx)
+	if err != nil {
+		return nil, now, err
+	}
+	rows, err := s.pool.Query(ctx, `select `+submissionCols+submissionFrom+`
+		where s.status = 'submitted' and s.updated_at > $1
+		order by s.updated_at limit 20`, since)
+	if err != nil {
+		return nil, now, err
+	}
+	list, err := scanSubmissions(rows)
+	return list, now, err
+}
+
+// Now возвращает текущее время БД: единый источник времени для курсоров уведомлений.
+func (s *Store) Now(ctx context.Context) (time.Time, error) {
+	var now time.Time
+	err := s.pool.QueryRow(ctx, `select now()`).Scan(&now)
+	return now, err
+}

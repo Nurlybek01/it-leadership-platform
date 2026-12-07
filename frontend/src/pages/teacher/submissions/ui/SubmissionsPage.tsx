@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../../../../shared/api/client";
 import { useApiData } from "../../../../shared/lib/useApiData";
 import type {
@@ -6,6 +6,7 @@ import type {
   SubmissionStatus,
 } from "../../../../entities/submission/model/types";
 import { StatusChip } from "../../../../entities/submission/ui/StatusChip";
+import { SUBMISSIONS_UPDATED } from "../../../../widgets/notifications/ui/TeacherNotifications";
 
 type Response = { pending: number; submissions: Submission[] };
 type Filter = SubmissionStatus | "all";
@@ -32,6 +33,13 @@ export function SubmissionsPage() {
     "/api/teacher/submissions",
     reloadKey,
   );
+
+  // Пришла новая сдача (уведомление) — обновляем список.
+  useEffect(() => {
+    const refresh = () => setReloadKey((key) => key + 1);
+    window.addEventListener(SUBMISSIONS_UPDATED, refresh);
+    return () => window.removeEventListener(SUBMISSIONS_UPDATED, refresh);
+  }, []);
 
   const visible = (data?.submissions ?? []).filter(
     (item) => filter === "all" || item.status === filter,
