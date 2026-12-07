@@ -13,6 +13,10 @@ export function TeacherOverview({ name }: { name: string }) {
   const { course, tasksVersion } = useTeacherState();
   const { data: tasks } = useApiData<ModuleTask[]>("/api/tasks", tasksVersion);
   const { students, studentsLoading } = useTeacherStudents();
+  const { data: pending } = useApiData<{ pending: number }>(
+    "/api/teacher/submissions/pending",
+    tasksVersion,
+  );
 
   return (
     <>
@@ -68,7 +72,11 @@ export function TeacherOverview({ name }: { name: string }) {
           label="Студентов"
           color="bg-brand-500"
         />
-        <Stat value="78%" label="Средний прогресс" color="bg-accent-500" />
+        <Stat
+          value={pending ? String(pending.pending) : "…"}
+          label="Работ ждут проверки"
+          color="bg-accent-500"
+        />
         <Stat
           value={tasks ? String(tasks.filter((task) => task.published).length) : "…"}
           label="Активных проектов"

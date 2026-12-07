@@ -23,6 +23,7 @@ import { JournalPage as TeacherJournalPage } from "../../teacher/journal/ui/Jour
 import { JournalPage as StudentJournalPage } from "../../student/journal/ui/JournalPage";
 import { TasksPage } from "../../teacher/tasks/ui/TasksPage";
 import { getTeacherPage } from "../../teacher/model/routes";
+import { SubmissionsPage } from "../../teacher/submissions/ui/SubmissionsPage";
 import { TeacherProfilePage } from "../../teacher/profile/ui/TeacherProfilePage";
 
 const ProjectsPage = lazy(() =>
@@ -134,6 +135,7 @@ export function DashboardPage({ path }: { path: string }) {
                 )}
                 {teacherPage === "modules" && <TeacherModulesPage />}
                 {teacherPage === "tasks" && <TasksPage />}
+                {teacherPage === "submissions" && <SubmissionsPage />}
                 {teacherPage === "students" && <StudentsPage />}
                 {teacherPage === "journal" && <TeacherJournalPage path={path} />}
                 {teacherPage === "groups" && <GroupsPage />}

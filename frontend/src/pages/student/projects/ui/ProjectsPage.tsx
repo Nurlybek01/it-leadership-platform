@@ -9,6 +9,13 @@ import { useApiData } from "../../../../shared/lib/useApiData";
 import { Icon } from "../../../../shared/ui/Icon";
 import { Markdown } from "../../../../shared/ui/Markdown";
 import { ProjectRules } from "../../../../entities/task/ui/ProjectRules";
+import { isCurrentWeek, useSemester } from "../../../../entities/semester/model/useSemester";
+import type { Submission } from "../../../../entities/submission/model/types";
+import { StatusChip } from "../../../../entities/submission/ui/StatusChip";
+import {
+  SubmissionPanel,
+  type TeamOption,
+} from "../../../../entities/submission/ui/SubmissionPanel";
 
 type ModuleGroup = { moduleId: string; moduleTitle: string; tasks: ModuleTask[] };
 
@@ -31,6 +38,11 @@ function groupByModule(tasks: ModuleTask[]): ModuleGroup[] {
 export function ProjectsPage() {
   const { data: tasks, error, loading } = useApiData<ModuleTask[]>("/api/tasks");
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const [reloadKey, setReloadKey] = useState(0);
+  const { data: submissions } = useApiData<Submission[]>("/api/submissions", reloadKey);
+  const { data: teams } = useApiData<TeamOption[]>("/api/teams");
+  const { data: semester } = useSemester();
+  const submissionByTask = new Map((submissions ?? []).map((item) => [item.taskId, item]));
 
   const toggle = (id: string) =>
     setOpenIds((current) => {
@@ -112,6 +124,8 @@ export function ProjectsPage() {
               {group.tasks.map((task) => {
                 const open = isOpen(task.id);
                 const overdue = isOverdue(task);
+                const submission = submissionByTask.get(task.id);
+                const thisWeek = isCurrentWeek(semester, task.week);
                 return (
                   <li
                     className="rounded-xl border border-(--color-border)"
@@ -125,9 +139,15 @@ export function ProjectsPage() {
                       <span className="shrink-0 rounded-md bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700">
                         Неделя {task.week}
                       </span>
+                      {thisWeek && (
+                        <span className="shrink-0 rounded-md bg-brand-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                          Эта неделя
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1 text-body-md font-bold text-ink-900">
                         {task.title}
                       </span>
+                      {submissions && <StatusChip status={submission?.status} />}
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${overdue ? "bg-ink-100 text-ink-500" : "bg-warning-50 text-warning-600"}`}
                       >
@@ -151,6 +171,15 @@ export function ProjectsPage() {
                           <p className="text-body-sm text-ink-500">
                             Подробное описание пока не добавлено.
                           </p>
+                        )}
+                        {submissions && teams && (
+                          <SubmissionPanel
+                            key={`${task.id}:${submission?.updatedAt ?? "new"}`}
+                            onSaved={() => setReloadKey((key) => key + 1)}
+                            submission={submission}
+                            taskId={task.id}
+                            teams={teams}
+                          />
                         )}
                       </div>
                     )}

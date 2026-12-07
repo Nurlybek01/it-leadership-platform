@@ -53,6 +53,13 @@ export function AchievementsPage() {
       >
         Достижения
       </h1>
+      <p
+        className="mt-3 rounded-lg border border-warning-100 bg-warning-50 p-3 text-body-sm text-ink-700"
+        role="note"
+      >
+        <b>Демо-раздел.</b> Достижения и XP пока не связаны с вашими реальными
+        действиями на платформе — это макет будущей системы.
+      </p>
       <p className="mt-2 text-body-md text-ink-500">
         Наведите на достижение, чтобы увидеть, сколько XP оно даёт.
       </p>

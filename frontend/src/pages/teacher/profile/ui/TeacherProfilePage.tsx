@@ -4,6 +4,7 @@ import type { User } from "../../../../entities/user/model/types";
 import type { ModuleTask } from "../../../../entities/task/model/types";
 import { api } from "../../../../shared/api/client";
 import { useApiData } from "../../../../shared/lib/useApiData";
+import { ChangePasswordForm } from "../../../../features/auth/ui/ChangePasswordForm";
 import { useTeacherStudents } from "../../model/teacherStore";
 
 const BIO_MAX = 500;
@@ -240,6 +241,10 @@ export function TeacherProfilePage({
           {isSaving ? "Сохраняем…" : "Сохранить"}
         </button>
       </form>
+
+      <div className="mt-8">
+        <ChangePasswordForm />
+      </div>
     </section>
   );
 }

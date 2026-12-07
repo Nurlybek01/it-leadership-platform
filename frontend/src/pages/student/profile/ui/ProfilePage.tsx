@@ -4,11 +4,7 @@ import type { User } from "../../../../entities/user/model/types";
 import { directionLabels } from "../../../../entities/user/model/directions";
 import { api } from "../../../../shared/api/client";
 import type { GitHubStatus } from "../../../../entities/github/model/types";
-import {
-  getEarnedBadges,
-  getLevelInfo,
-  getTotalXp,
-} from "../../achievements/model/achievements";
+import { ChangePasswordForm } from "../../../../features/auth/ui/ChangePasswordForm";
 
 const BIO_MAX = 500;
 const githubResults: Record<string, { ok: boolean; text: string }> = {
@@ -109,10 +105,6 @@ export function ProfilePage({
     };
   }, [onSaved]);
 
-  const earned = getEarnedBadges();
-  const totalXp = getTotalXp();
-  const { level, xpInLevel, xpForLevel, toNext } = getLevelInfo(totalXp);
-
   const field =
     (setter: (value: string) => void) =>
     (event: { target: { value: string } }) => {
@@ -172,30 +164,6 @@ export function ProfilePage({
               ? (directionLabels[user.direction] ?? user.direction)
               : "Направление не выбрано"}
             {` · Учебная группа: ${user.studyGroup || "не назначена"}`}
-          </p>
-          <div className="mt-4 flex items-center gap-3">
-            <span className="shrink-0 rounded-full bg-brand-600 px-3 py-1 text-body-xs font-bold text-white">
-              Уровень {level}
-            </span>
-            <div
-              aria-label="Прогресс до следующего уровня"
-              aria-valuemax={xpForLevel}
-              aria-valuemin={0}
-              aria-valuenow={xpInLevel}
-              className="h-2.5 flex-1 overflow-hidden rounded-full bg-white"
-              role="progressbar"
-            >
-              <div
-                className="h-full rounded-full bg-brand-500 transition-all"
-                style={{ width: `${(xpInLevel / xpForLevel) * 100}%` }}
-              />
-            </div>
-            <span className="shrink-0 text-body-xs font-semibold tabular-nums text-ink-700">
-              {totalXp} XP
-            </span>
-          </div>
-          <p className="mt-1.5 text-body-xs text-ink-500">
-            До уровня {level + 1} осталось {toNext} XP
           </p>
         </div>
       </div>
@@ -344,47 +312,9 @@ export function ProfilePage({
           )}
         </section>
 
-        <section
-          aria-labelledby="profile-achievements-title"
-          className="rounded-xl border border-(--color-border) p-5 sm:p-6"
-        >
-          <h2
-            className="text-heading-md font-bold text-ink-900"
-            id="profile-achievements-title"
-          >
-            Достижения
-          </h2>
-          <p className="mt-1 text-body-sm text-ink-500">
-            Получено: {earned.length}
-          </p>
-          {earned.length === 0 ? (
-            <p className="mt-4 text-body-sm text-ink-500">
-              Пока нет достижений — всё впереди.
-            </p>
-          ) : (
-            <ul className="mt-4 space-y-2">
-              {earned.map((item) => (
-                <li
-                  className="flex items-center gap-3 rounded-lg bg-ink-50 px-3 py-2"
-                  key={item.id}
-                >
-                  <span
-                    className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white [&>svg]:size-5"
-                    style={{ backgroundColor: item.colorInner }}
-                  >
-                    {item.icon}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-body-sm font-semibold text-ink-800">
-                    {item.title}
-                  </span>
-                  <span className="shrink-0 text-body-xs font-bold text-brand-700">
-                    +{item.xp} XP
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <div className="xl:col-span-2">
+          <ChangePasswordForm />
+        </div>
       </div>
     </section>
   );

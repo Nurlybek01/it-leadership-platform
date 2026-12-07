@@ -155,6 +155,23 @@ func (s *Store) UpdateTeacherProfile(ctx context.Context, id string, p TeacherPr
 		id, p.Name, p.Nickname, p.Position, p.Department, p.Contacts, p.Bio))
 }
 
+// SetPassword сохраняет новый хеш пароля пользователя.
+func (s *Store) SetPassword(ctx context.Context, id, hash string) error {
+	tag, err := s.pool.Exec(ctx, `update users set password_hash = $2 where id::text = $1`, id, hash)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// IsStudent сообщает, что пользователь существует и он студент.
+func (s *Store) IsStudent(ctx context.Context, id string) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx,
+		`select exists (select 1 from users where id::text = $1 and role = 'student')`, id).Scan(&ok)
+	return ok, err
+}
+
 func (s *Store) StudentByEmail(ctx context.Context, email, userID string) (User, error) {
 	return scanUser(s.pool.QueryRow(ctx,
 		`select `+userCols+` from users

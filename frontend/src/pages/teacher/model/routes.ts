@@ -4,6 +4,7 @@ export const teacherPages = [
   { id: "course", label: "Курс", path: "/dashboard", icon: "spark" },
   { id: "modules", label: "Модули", path: "/dashboard/modules", icon: "book" },
   { id: "tasks", label: "Проекты", path: "/dashboard/tasks", icon: "clipboard" },
+  { id: "submissions", label: "Проверка", path: "/dashboard/submissions", icon: "check" },
   { id: "students", label: "Студенты", path: "/dashboard/students", icon: "user" },
   { id: "journal", label: "Журнал", path: "/dashboard/journal", icon: "journal" },
   { id: "groups", label: "Учебные группы", path: "/dashboard/groups", icon: "users" },

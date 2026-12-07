@@ -23,6 +23,8 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/me", authed(a.me))
 	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
 	mux.Handle("PUT /api/me/teacher-profile", teacher(a.updateTeacherProfile))
+	mux.Handle("POST /api/me/password", authed(a.changePassword))
+	mux.Handle("POST /api/students/{id}/password-reset", teacher(a.resetStudentPassword))
 
 	// GitHub: статус интеграции, привязка аккаунта студента
 	mux.Handle("GET /api/github/status", authed(a.githubStatus))
@@ -92,6 +94,13 @@ func (a *API) routes() http.Handler {
 	// Учебная неделя: дата начала семестра задаётся преподавателем
 	mux.Handle("GET /api/semester", authed(a.getSemester))
 	mux.Handle("PUT /api/semester", teacher(a.setSemester))
+
+	// Сдача проектов командами и проверка преподавателем
+	mux.Handle("GET /api/submissions", student(a.mySubmissions))
+	mux.Handle("PUT /api/tasks/{id}/submission", student(a.submitWork))
+	mux.Handle("GET /api/teacher/submissions", teacher(a.listTeacherSubmissions))
+	mux.Handle("GET /api/teacher/submissions/pending", teacher(a.pendingSubmissions))
+	mux.Handle("PUT /api/teacher/submissions/{id}/review", teacher(a.reviewSubmission))
 
 	mux.Handle("GET /api/tasks", authed(a.listTasks))
 	mux.Handle("POST /api/tasks", teacher(a.createTask))
