@@ -382,7 +382,9 @@ export function ProfilePage({
           {!achievementsLoading && !achievementsError && (
             earned.length === 0 ? (
               <p className="mt-4 text-body-sm text-ink-500">
-                Пока нет достижений — всё впереди.
+                Чтобы получить «Знакомство», заполните ФИО, ник, направление
+                и описание, убедитесь, что преподаватель назначил учебную
+                группу, затем нажмите «Сохранить». GitHub привязывать не нужно.
               </p>
             ) : (
               <ul className="mt-4 space-y-2">

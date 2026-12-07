@@ -139,10 +139,8 @@ func (s *Store) UpdateProfile(ctx context.Context, id string, p Profile) (User, 
 	if err != nil {
 		return User{}, err
 	}
-	if profileComplete(u) {
-		if err := awardAchievement(ctx, tx, id, "intro"); err != nil {
-			return User{}, err
-		}
+	if err := awardProfileAchievement(ctx, tx, id); err != nil {
+		return User{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return User{}, err

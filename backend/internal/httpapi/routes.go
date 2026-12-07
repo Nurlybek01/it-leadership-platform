@@ -23,6 +23,8 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/me", authed(a.me))
 	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
 	mux.Handle("GET /api/me/achievements", student(a.myAchievements))
+	mux.Handle("GET /api/me/bonus-shop", student(a.myBonusShop))
+	mux.Handle("POST /api/me/bonus-requests", student(a.createMyBonusRequest))
 
 	// GitHub: статус интеграции, привязка аккаунта студента
 	mux.Handle("GET /api/github/status", authed(a.githubStatus))
@@ -81,6 +83,8 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/journal/groups/{id}", teacher(a.getJournalGroup))
 	mux.Handle("PUT /api/journal/scores", teacher(a.setJournalScore))
 	mux.Handle("GET /api/journal/my", student(a.myJournal))
+	mux.Handle("GET /api/teacher/bonus-requests", teacher(a.teacherBonusRequests))
+	mux.Handle("POST /api/teacher/bonus-requests/{id}/review", teacher(a.reviewTeacherBonusRequest))
 
 	// Задания
 	mux.Handle("GET /api/tasks", authed(a.listTasks))

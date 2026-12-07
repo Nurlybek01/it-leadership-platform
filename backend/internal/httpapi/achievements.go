@@ -8,7 +8,12 @@ import (
 )
 
 func (a *API) myAchievements(w http.ResponseWriter, r *http.Request) {
-	ids, err := a.store.AchievementsForUser(r.Context(), userFromContext(r.Context()).ID)
+	userID := userFromContext(r.Context()).ID
+	if err := a.store.SyncProfileAchievement(r.Context(), userID); err != nil {
+		serverError(w, err)
+		return
+	}
+	ids, err := a.store.AchievementsForUser(r.Context(), userID)
 	if err != nil {
 		serverError(w, err)
 		return

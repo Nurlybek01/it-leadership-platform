@@ -9,6 +9,7 @@ export const teacherPages = [
   { id: "journal", label: "Журнал", path: "/dashboard/journal", icon: "journal" },
   { id: "groups", label: "Учебные группы", path: "/dashboard/groups", icon: "users" },
   { id: "teams", label: "Команды", path: "/dashboard/teams", icon: "target" },
+  { id: "bonusRequests", label: "Заявки бонусов", path: "/dashboard/bonus-requests", icon: "clipboard" },
   { id: "chat", label: "Чат", path: "/dashboard/chat", icon: "chat" },
 ] as const satisfies readonly {
   id: string;

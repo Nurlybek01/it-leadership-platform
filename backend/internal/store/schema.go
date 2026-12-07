@@ -217,7 +217,38 @@ const achievementsSchema = `
 create table if not exists student_achievements (
   user_id   uuid not null references users(id) on delete cascade,
   badge_id  text not null,
+  points    int not null default 0 check (points >= 0),
   earned_at timestamptz not null default now(),
   primary key (user_id, badge_id)
 );
+alter table student_achievements
+  add column if not exists points int not null default 0;
+update student_achievements
+set points = case badge_id
+  when 'intro' then 50
+  when 'first-lecture' then 50
+  when 'team-builder' then 100
+  else points
+end
+where points = 0;
+
+create table if not exists student_bonus_requests (
+  id          uuid primary key default gen_random_uuid(),
+  student_id  uuid not null references users(id) on delete cascade,
+  kind        text not null check (kind in ('absence', 'score_bonus', 'retake')),
+  target      text not null,
+  amount      int not null check (amount > 0),
+  cost        int not null check (cost > 0),
+  status      text not null default 'pending'
+              check (status in ('pending', 'approved', 'rejected')),
+  reviewed_by uuid references users(id) on delete set null,
+  review_note text not null default '',
+  reviewed_at timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index if not exists student_bonus_requests_student_idx
+  on student_bonus_requests (student_id, created_at desc);
+create index if not exists student_bonus_requests_pending_idx
+  on student_bonus_requests (status, created_at)
+  where status = 'pending';
 `

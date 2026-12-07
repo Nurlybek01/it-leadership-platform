@@ -1,3 +1,4 @@
+import type { ModuleSummary } from "../../../entities/module/model/lecture";
 import type { ModuleTask } from "../../../entities/task/model/types";
 import { navigate } from "../../../shared/lib/router";
 import { useApiData } from "../../../shared/lib/useApiData";
@@ -9,8 +10,9 @@ import {
 } from "../../../pages/teacher/model/teacherStore";
 
 export function TeacherOverview({ name }: { name: string }) {
-  const { course, tasksVersion } = useTeacherState();
+  const { tasksVersion } = useTeacherState();
   const { data: tasks } = useApiData<ModuleTask[]>("/api/tasks", tasksVersion);
+  const { data: modules } = useApiData<ModuleSummary[]>("/api/modules");
   const { students, studentsLoading } = useTeacherStudents();
 
   return (
@@ -42,13 +44,13 @@ export function TeacherOverview({ name }: { name: string }) {
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
             <p className="text-label font-bold uppercase text-brand-200">
-              Ваш курс
+              Рабочее пространство курса
             </p>
             <h2 className="mt-3 font-display text-heading-xl font-bold sm:text-display-md">
-              {course.title}
+              Управление обучением
             </h2>
             <p className="mt-3 max-w-2xl text-body-md text-brand-100">
-              {course.description}
+              Материалы, задания, оценки и группы доступны в разделах курса.
             </p>
           </div>
           <span className="w-fit rounded-pill bg-white/15 px-3 py-1.5 text-body-xs font-bold">
@@ -63,7 +65,15 @@ export function TeacherOverview({ name }: { name: string }) {
           label="Студентов"
           color="bg-brand-500"
         />
-        <Stat value="78%" label="Средний прогресс" color="bg-accent-500" />
+        <Stat
+          value={
+            modules
+              ? String(modules.filter((module) => module.published).length)
+              : "…"
+          }
+          label="Активных модулей"
+          color="bg-accent-500"
+        />
         <Stat
           value={tasks ? String(tasks.filter((task) => task.published).length) : "…"}
           label="Активных заданий"

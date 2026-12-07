@@ -29,7 +29,7 @@ func (s *Store) CreateTeam(ctx context.Context, name, ownerID string, memberIDs 
 		}
 	}
 	if len(memberIDs)+1 >= 3 {
-		if err := awardAchievement(ctx, tx, ownerID, "team-builder"); err != nil {
+		if err := awardAchievement(ctx, tx, ownerID, "team-builder", 100); err != nil {
 			return "", err
 		}
 	}

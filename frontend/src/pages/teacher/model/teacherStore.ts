@@ -1,12 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "../../../shared/api/client";
 
-export type Course = {
-  title: string;
-  description: string;
-  githubTarget: string;
-};
-
 export type Student = {
   id: string;
   name: string;
@@ -17,17 +11,7 @@ export type Student = {
   groupName?: string;
 };
 
-const initialCourse: Course = {
-  title: "Лидерство в IT",
-  description:
-    "Практический курс о развитии лидерских навыков, управлении командами и достижении результата в IT.",
-  githubTarget: "",
-};
-
-// Моковые данные курса. Живут на уровне модуля, чтобы переживать переходы между
-// страницами кабинета; позже заменятся ответами API.
 type State = {
-  course: Course;
   taskFormOpen: boolean;
   tasksVersion: number; // растёт при изменении заданий, чтобы обзор перезапрашивал счётчик
   students: Student[];
@@ -37,7 +21,6 @@ type State = {
 };
 
 let state: State = {
-  course: initialCourse,
   taskFormOpen: false,
   tasksVersion: 0,
   students: [],
@@ -53,7 +36,6 @@ function update(patch: Partial<State>) {
 }
 
 export const teacherActions = {
-  saveCourse: (course: Course) => update({ course }),
   tasksChanged: () =>
     update({ tasksVersion: state.tasksVersion + 1, taskFormOpen: false }),
   openTaskForm: () => update({ taskFormOpen: true }),

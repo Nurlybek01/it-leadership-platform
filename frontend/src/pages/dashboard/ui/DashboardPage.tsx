@@ -4,6 +4,7 @@ import { roleLabels } from "../../../entities/user/model/types";
 import { navigate } from "../../../shared/lib/router";
 import { Icon } from "../../../shared/ui/Icon";
 import { AchievementsPage } from "../../student/achievements/ui/AchievementsPage";
+import { BonusShopPage } from "../../student/bonuses/ui/BonusShopPage";
 import { StudentHomePage } from "../../student/home/ui/StudentHomePage";
 import { KanbanPage } from "../../student/kanban/ui/KanbanPage";
 import { ProfilePage } from "../../student/profile/ui/ProfilePage";
@@ -22,6 +23,7 @@ import { GroupsPage } from "../../teacher/groups/ui/GroupsPage";
 import { TeamsPage } from "../../teacher/teams/ui/TeamsPage";
 import { ChatPage as TeacherChatPage } from "../../teacher/chat/ui/ChatPage";
 import { JournalPage as TeacherJournalPage } from "../../teacher/journal/ui/JournalPage";
+import { BonusRequestsPage } from "../../teacher/bonus-requests/ui/BonusRequestsPage";
 import { JournalPage as StudentJournalPage } from "../../student/journal/ui/JournalPage";
 import { TasksPage } from "../../teacher/tasks/ui/TasksPage";
 import { getTeacherPage } from "../../teacher/model/routes";
@@ -144,6 +146,7 @@ export function DashboardPage({ path }: { path: string }) {
                 {teacherPage === "journal" && <TeacherJournalPage path={path} />}
                 {teacherPage === "groups" && <GroupsPage />}
                 {teacherPage === "teams" && <TeamsPage />}
+                {teacherPage === "bonusRequests" && <BonusRequestsPage />}
                 {teacherPage === "chat" && (
                   <TeacherChatPage
                     user={auth.user}
@@ -185,6 +188,7 @@ export function DashboardPage({ path }: { path: string }) {
                 )}
                 {studentPage === "kanban" && <KanbanPage />}
                 {studentPage === "journal" && <StudentJournalPage />}
+                {studentPage === "bonuses" && <BonusShopPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
                 {studentPage === "chat" && (
                   <ChatPanel
