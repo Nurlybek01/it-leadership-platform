@@ -89,3 +89,44 @@ func TestTeamCommits(t *testing.T) {
 		t.Errorf("файлы: %+v", got[0].Files)
 	}
 }
+
+func TestBoardVersioning(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL не задан")
+	}
+	ctx := context.Background()
+	s, err := Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	u, err := s.CreateUser(ctx, "Board", "board@example.com", "h", RoleStudent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	teamID, err := s.CreateTeam(ctx, "BoardTeam", u.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if b, err := s.BoardByTeam(ctx, teamID); err != nil || b.Version != 0 || string(b.Columns) != "[]" {
+		t.Fatalf("пустая доска: %+v %v", b, err)
+	}
+	v, err := s.SaveBoard(ctx, teamID, u.ID, []byte(`[{"id":"a"}]`), 0)
+	if err != nil || v != 1 {
+		t.Fatalf("первое сохранение: %d %v", v, err)
+	}
+	if _, err := s.SaveBoard(ctx, teamID, u.ID, []byte(`[]`), 0); err != ErrBoardConflict {
+		t.Errorf("повторное создание: %v", err)
+	}
+	if v, err = s.SaveBoard(ctx, teamID, u.ID, []byte(`[{"id":"b"}]`), 1); err != nil || v != 2 {
+		t.Fatalf("обновление: %d %v", v, err)
+	}
+	if _, err := s.SaveBoard(ctx, teamID, u.ID, []byte(`[]`), 1); err != ErrBoardConflict {
+		t.Errorf("устаревшая версия: %v", err)
+	}
+	if b, _ := s.BoardByTeam(ctx, teamID); b.Version != 2 || string(b.Columns) != `[{"id": "b"}]` {
+		t.Errorf("итог: %+v %s", b, b.Columns)
+	}
+}

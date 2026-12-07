@@ -9,6 +9,7 @@ import type {
 } from "../../../../entities/github/model/types";
 import { MemberContribution } from "../../../../entities/github/ui/MemberContribution";
 import { TeamCommits } from "../../../../entities/github/ui/TeamCommits";
+import { TeamBoardView } from "../../../../widgets/kanban/ui/TeamBoardView";
 import { TeamReadme } from "../../../../entities/github/ui/TeamReadme";
 
 type Team = {
@@ -46,7 +47,7 @@ function TeamsPanel({
   const [github, setGithub] = useState<Record<string, TeamGitHub>>({});
   const [contribution, setContribution] = useState<Record<string, TeamContribution>>({});
   // Вкладка и фильтр коммитов запоминаются отдельно для каждой команды.
-  const [tabs, setTabs] = useState<Record<string, "readme" | "commits">>({});
+  const [tabs, setTabs] = useState<Record<string, TeamTab>>({});
   const [commitFilters, setCommitFilters] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -269,6 +270,8 @@ function TeamsPanel({
               >
                 {(tabs[team.id] ?? "readme") === "readme" ? (
                   <TeamReadme embedded path={`/api/teacher/teams/${team.id}/readme`} />
+                ) : (tabs[team.id] ?? "readme") === "board" ? (
+                  <TeamBoardView teamId={team.id} />
                 ) : (
                   <TeamCommits
                     contribution={contribution[team.id]}
@@ -290,18 +293,20 @@ function TeamsPanel({
   );
 }
 
+type TeamTab = "readme" | "commits" | "board";
+
 function TeamTabs({
   tab,
   onTab,
   commitTotal,
   children,
 }: {
-  tab: "readme" | "commits";
-  onTab: (tab: "readme" | "commits") => void;
+  tab: TeamTab;
+  onTab: (tab: TeamTab) => void;
   commitTotal: number;
   children: React.ReactNode;
 }) {
-  const button = (value: "readme" | "commits", label: string) => (
+  const button = (value: TeamTab, label: string) => (
     <button
       aria-selected={tab === value}
       className={`border-b-2 px-3 py-1.5 text-body-xs font-bold uppercase transition ${
@@ -321,6 +326,7 @@ function TeamTabs({
       <div className="mb-2 flex gap-1 border-b border-(--color-border)" role="tablist">
         {button("readme", "README.MD")}
         {button("commits", `Коммиты (${commitTotal})`)}
+        {button("board", "Канбан")}
       </div>
       {children}
     </div>

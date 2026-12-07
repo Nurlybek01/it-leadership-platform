@@ -18,10 +18,9 @@ import (
 )
 
 func main() {
-	// Локальный запуск; в Docker переменные приходят из окружения. Секреты GitHub
-	// лежат в .env.local (он в .gitignore) и имеют приоритет над .env.
-	_ = godotenv.Load(".env.local")
-	_ = godotenv.Load()
+	// Локальный запуск из каталога backend: настройки лежат в едином корневом .env
+	// проекта. В Docker переменные приходят из окружения (docker-compose читает тот же файл).
+	_ = godotenv.Load("../.env")
 
 	cfg, err := config.Load()
 	if err != nil {

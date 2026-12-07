@@ -3,7 +3,6 @@ import type { IconName } from "../../../shared/ui/Icon";
 export const teacherPages = [
   { id: "course", label: "Курс", path: "/dashboard", icon: "spark" },
   { id: "modules", label: "Модули", path: "/dashboard/modules", icon: "book" },
-  { id: "kanban", label: "Kanban", path: "/dashboard/kanban", icon: "board" },
   { id: "tasks", label: "Задания", path: "/dashboard/tasks", icon: "clipboard" },
   { id: "students", label: "Студенты", path: "/dashboard/students", icon: "user" },
   { id: "journal", label: "Журнал", path: "/dashboard/journal", icon: "journal" },

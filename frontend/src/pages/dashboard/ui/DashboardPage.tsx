@@ -15,7 +15,6 @@ import { TeacherOverview } from "../../../widgets/teacher-dashboard/ui/TeacherOv
 import { TeacherSidebar } from "../../../widgets/teacher-dashboard/ui/TeacherSidebar";
 import { useChatUnreadCounts } from "../../../widgets/chat/ui/useChatUnreadCounts";
 import { CoursePage } from "../../teacher/course/ui/CoursePage";
-import { KanbanPage as TeacherKanbanPage } from "../../teacher/kanban/ui/KanbanPage";
 import { ModulesPage as TeacherModulesPage } from "../../teacher/modules/ui/ModulesPage";
 import { StudentsPage } from "../../teacher/students/ui/StudentsPage";
 import { GroupsPage } from "../../teacher/groups/ui/GroupsPage";
@@ -138,7 +137,6 @@ export function DashboardPage({ path }: { path: string }) {
                   </>
                 )}
                 {teacherPage === "modules" && <TeacherModulesPage />}
-                {teacherPage === "kanban" && <TeacherKanbanPage />}
                 {teacherPage === "tasks" && <TasksPage />}
                 {teacherPage === "students" && <StudentsPage />}
                 {teacherPage === "journal" && <TeacherJournalPage path={path} />}
@@ -183,7 +181,7 @@ export function DashboardPage({ path }: { path: string }) {
                     <ProjectsPage />
                   </Suspense>
                 )}
-                {studentPage === "kanban" && <KanbanPage />}
+                {studentPage === "kanban" && <KanbanPage user={auth.user} />}
                 {studentPage === "journal" && <StudentJournalPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
                 {studentPage === "chat" && (

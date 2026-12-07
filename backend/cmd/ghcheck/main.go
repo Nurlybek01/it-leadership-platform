@@ -1,6 +1,6 @@
 // ghcheck проверяет настройку GitHub App: ключ, установку в организацию и права.
 //
-// Настройки читаются из окружения или из backend/.env.local (файл в .gitignore):
+// Настройки читаются из окружения или из корневого .env проекта (файл в .gitignore):
 //
 //	GITHUB_APP_ID               числовой App ID
 //	GITHUB_APP_PRIVATE_KEY_PATH путь к .pem (храните вне репозитория)
@@ -55,7 +55,7 @@ func main() {
 	create := flag.Bool("create", false, "создать репозиторий из шаблона и удалить его (проверка прав записи)")
 	invite := flag.String("invite", "", "GitHub-логин для приглашения в тестовый репозиторий (нужен -create)")
 	flag.Parse()
-	_ = godotenv.Load(".env.local")
+	_ = godotenv.Load("../.env")
 
 	appID := os.Getenv("GITHUB_APP_ID")
 	keyPath := os.Getenv("GITHUB_APP_PRIVATE_KEY_PATH")

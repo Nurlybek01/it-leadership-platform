@@ -233,4 +233,13 @@ create table if not exists team_commits (
 );
 create index if not exists team_commits_team_idx
   on team_commits (team_id, committed_at desc);
+-- Kanban-доска команды: вся доска одним документом; version защищает от потери правок
+-- при одновременном редактировании участниками.
+create table if not exists team_boards (
+  team_id    uuid primary key references student_teams(id) on delete cascade,
+  columns    jsonb not null default '[]',
+  version    int not null default 1,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references users(id) on delete set null
+);
 `

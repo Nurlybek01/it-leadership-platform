@@ -52,7 +52,7 @@ func main() {
 		key = os.Args[1]
 	}
 
-	token, err := readEnvValue(".env", key)
+	token, err := readEnvValue("../.env", key)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ошибка:", err)
 		os.Exit(1)
