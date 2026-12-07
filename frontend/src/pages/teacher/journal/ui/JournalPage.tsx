@@ -9,7 +9,9 @@ import {
   type JournalGroup,
   type JournalScore,
 } from "../../../../entities/journal/model/types";
+import { journalTable } from "../../../../entities/journal/model/export";
 import { api } from "../../../../shared/api/client";
+import { downloadCsv, downloadXlsx } from "../../../../shared/lib/exportTable";
 import { followLink } from "../../../../shared/lib/router";
 import { useApiData } from "../../../../shared/lib/useApiData";
 import { Icon } from "../../../../shared/ui/Icon";
@@ -157,6 +159,20 @@ function GroupJournalView({ groupId }: { groupId: string }) {
     );
   }, [journal]);
 
+  const [exportError, setExportError] = useState("");
+  const exportJournal = async (format: "csv" | "xlsx") => {
+    if (!journal) return;
+    setExportError("");
+    const table = journalTable(journal.students, scoresByStudent);
+    const name = `Журнал ${journal.group.name} ${new Date().toISOString().slice(0, 10)}`;
+    try {
+      if (format === "csv") downloadCsv(table, name);
+      else await downloadXlsx(table, name, journal.group.name);
+    } catch {
+      setExportError("Не удалось сформировать файл.");
+    }
+  };
+
   // Сначала оценка уходит на сервер, и только потом попадает в таблицу.
   const setScore = async (
     studentId: string,
@@ -211,6 +227,33 @@ function GroupJournalView({ groupId }: { groupId: string }) {
         Рейтинг = недели 60% + РК 40%, итоговая = рейтинг 1 30% + рейтинг 2
         30% + экзамен 40%.
       </p>
+
+      {journal && journal.students.length > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <span className="text-body-sm font-semibold text-ink-700">
+            Скачать отчёт:
+          </span>
+          <button
+            className="rounded-md border border-brand-200 bg-white px-4 py-2 text-body-sm font-bold text-brand-700 hover:bg-brand-50"
+            onClick={() => void exportJournal("xlsx")}
+            type="button"
+          >
+            Excel (.xlsx)
+          </button>
+          <button
+            className="rounded-md border border-brand-200 bg-white px-4 py-2 text-body-sm font-bold text-brand-700 hover:bg-brand-50"
+            onClick={() => void exportJournal("csv")}
+            type="button"
+          >
+            CSV
+          </button>
+          {exportError && (
+            <span className="text-body-sm text-red-600" role="alert">
+              {exportError}
+            </span>
+          )}
+        </div>
+      )}
 
       {(loadError || actionError) && (
         <p

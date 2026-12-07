@@ -77,6 +77,30 @@ export function StudentHomePage({ user }: { user: User }) {
 
       <SemesterWeekCard />
 
+      <section className="relative mt-6 overflow-hidden rounded-xl bg-gradient-to-br from-brand-700 via-brand-600 to-accent-500 p-6 text-white shadow-[var(--shadow-card)] sm:p-8" aria-labelledby="student-profile-title">
+        <div aria-hidden="true" className="absolute -right-12 -top-20 size-64 rounded-full border-[32px] border-white/10" />
+        <div aria-hidden="true" className="absolute -bottom-28 right-1/4 size-56 rounded-full bg-white/10 blur-2xl" />
+        <div className="relative flex flex-col gap-7 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/15 font-display text-heading-lg font-bold shadow-inner sm:size-20 sm:text-display-md">
+              {getInitials(user.name)}
+            </div>
+            <div className="min-w-0">
+              <p className="text-label font-bold uppercase tracking-wider text-brand-100">Твой профиль</p>
+              <h2 className="mt-1 truncate font-display text-heading-lg font-bold sm:text-heading-xl" id="student-profile-title">{user.name}</h2>
+              <p className="mt-1 truncate text-body-sm text-white/75">{user.nickname ? `@${user.nickname} · ` : ''}{user.email}</p>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 md:min-w-[360px]">
+            <ProfileDetail icon="users" label="Учебная группа" value={user.studyGroup || 'Не указана'} />
+            <ProfileDetail icon="target" label="Направление в IT" value={user.direction ? (directionLabels[user.direction] ?? user.direction) : 'Не выбрано'} />
+          </div>
+        </div>
+        <p className="relative mt-6 border-t border-white/15 pt-4 text-body-sm leading-relaxed text-white/85">
+          {user.bio || 'Расскажите о себе в профиле — нажмите на свою почту в правом верхнем углу.'}
+        </p>
+      </section>
+
       <section className="mt-6 grid gap-4 md:grid-cols-3" aria-label="Учебная статистика">
         {stats.map((stat) => (
           <article className="rounded-xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-card)]" key={stat.label}>
@@ -156,34 +180,15 @@ export function StudentHomePage({ user }: { user: User }) {
           </div>
         </article>
       </section>
-
-      <section className="mt-6 rounded-xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8" aria-label="Профиль">
-        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-brand-600 font-display text-heading-lg font-bold text-white">{getInitials(user.name)}</div>
-            <div className="min-w-0">
-              <h2 className="truncate font-display text-heading-lg font-bold text-ink-950">{user.name}</h2>
-              <p className="mt-1 truncate text-body-sm text-ink-500">{user.nickname ? `@${user.nickname} · ` : ''}{user.email}</p>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 md:min-w-[360px]">
-            <ProfileDetail icon="users" label="Учебная группа" value={user.studyGroup || 'Не указана'} />
-            <ProfileDetail icon="target" label="Направление в IT" value={user.direction ? (directionLabels[user.direction] ?? user.direction) : 'Не выбрано'} />
-          </div>
-        </div>
-        <p className="mt-5 text-body-sm leading-relaxed text-ink-600">
-          {user.bio || 'Расскажите о себе в профиле — нажмите на свою почту в правом верхнем углу.'}
-        </p>
-      </section>
     </>
   )
 }
 
 function ProfileDetail({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-ink-50 p-3.5">
-      <div className="flex items-center gap-2 text-body-xs font-medium text-ink-500"><Icon name={icon} className="size-4" />{label}</div>
-      <p className="mt-2 text-body-sm font-bold text-ink-900">{value}</p>
+    <div className="rounded-lg border border-white/15 bg-white/10 p-3.5">
+      <div className="flex items-center gap-2 text-body-xs font-medium text-white/70"><Icon name={icon} className="size-4" />{label}</div>
+      <p className="mt-2 text-body-sm font-bold text-white">{value}</p>
     </div>
   )
 }
