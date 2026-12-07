@@ -27,6 +27,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/github/status", authed(a.githubStatus))
 	mux.Handle("POST /api/github/link", student(a.startGitHubLink))
 	mux.HandleFunc("GET /api/github/callback", a.githubCallback) // возврат из браузера: без заголовка Authorization
+	mux.HandleFunc("POST /api/github/webhook", a.githubWebhook)  // от GitHub: проверяется подпись, не токен
 
 	// Студенты
 	mux.Handle("GET /api/students", teacher(a.listStudents))
@@ -37,7 +38,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("POST /api/teams", student(a.createTeam))
 	mux.Handle("GET /api/teams/{id}/github", student(a.getTeamGitHub))
 	mux.Handle("GET /api/teams/{id}/readme", student(a.getTeamReadme))
-	mux.Handle("POST /api/teams/{id}/repo",student(a.createTeamRepo))
+	mux.Handle("POST /api/teams/{id}/repo", student(a.createTeamRepo))
 	mux.Handle("POST /api/teams/{id}/repo/invites", student(a.resendTeamInvites))
 	mux.Handle("GET /api/groups", student(a.listTeams))
 	mux.Handle("POST /api/groups", student(a.createTeam))
@@ -50,6 +51,9 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/teacher/teams", teacher(a.listTeacherTeams))
 	mux.Handle("PUT /api/teacher/teams/{id}/leader", teacher(a.setTeamLeader))
 	mux.Handle("GET /api/teacher/teams/github", teacher(a.listTeacherTeamsGitHub))
+	mux.Handle("GET /api/teacher/teams/contribution", teacher(a.listTeacherContributions))
+	mux.Handle("GET /api/teacher/teams/{id}/commits", teacher(a.listTeacherTeamCommits))
+	mux.Handle("POST /api/teacher/teams/{id}/commits/sync", teacher(a.syncTeacherTeamCommits))
 	mux.Handle("GET /api/teacher/teams/{id}/readme", teacher(a.getTeacherTeamReadme))
 	mux.Handle("GET /api/teacher/groups", teacher(a.listTeacherStudyGroups))
 	mux.Handle("POST /api/teacher/groups", teacher(a.createStudyGroup))

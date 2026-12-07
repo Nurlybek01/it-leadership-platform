@@ -89,7 +89,7 @@ const markdownComponents: Components = {
 };
 
 /** README из корня репозитория команды, отрисовывается как Markdown. */
-export function TeamReadme({ path }: { path: string }) {
+export function TeamReadme({ path, embedded = false }: { path: string; embedded?: boolean }) {
   const [readme, setReadme] = useState<TeamReadmeData | null>(null);
   const [error, setError] = useState("");
 
@@ -114,10 +114,12 @@ export function TeamReadme({ path }: { path: string }) {
   }, [path]);
 
   return (
-    <div className="mt-4 border-t border-(--color-border) pt-3">
-      <p className="text-label font-bold uppercase text-ink-500">
-        {readme?.name ?? "README"}
-      </p>
+    <div className={embedded ? "" : "mt-4 border-t border-(--color-border) pt-3"}>
+      {!embedded && (
+        <p className="text-label font-bold uppercase text-ink-500">
+          {readme?.name ?? "README"}
+        </p>
+      )}
       {error ? (
         <p className="mt-2 text-body-xs text-red-700" role="alert">
           {error}

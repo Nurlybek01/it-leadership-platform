@@ -16,6 +16,10 @@ type Config struct {
 	UploadDir   string
 	AppURL      string // адрес фронтенда: сюда возвращаем пользователя после входа через GitHub
 	GitHub      GitHub
+
+	// Секрет webhook GitHub App (GITHUB_WEBHOOK_SECRET). Пуст — приём webhook выключен,
+	// коммиты синхронизируются только вручную.
+	GitHubWebhookSecret []byte
 }
 
 // GitHub — настройки интеграции. Если ничего не задано, интеграция выключена.
@@ -52,6 +56,7 @@ func Load() (Config, error) {
 	if len(cfg.JWTSecret) < 32 {
 		return cfg, fmt.Errorf("JWT_SECRET должен быть не короче 32 символов")
 	}
+	cfg.GitHubWebhookSecret = []byte(os.Getenv("GITHUB_WEBHOOK_SECRET"))
 	gh, err := loadGitHub(cfg.Port)
 	if err != nil {
 		return cfg, err

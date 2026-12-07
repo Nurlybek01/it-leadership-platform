@@ -211,4 +211,26 @@ create table if not exists team_repos (
   created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now()
 );
+-- История коммитов репозитория команды (синхронизация и webhook push).
+create table if not exists team_commits (
+  id                  bigserial primary key,
+  team_id             uuid not null references student_teams(id) on delete cascade,
+  repo_name           text not null,
+  sha                 text not null,
+  message             text not null default '',
+  author_github_login text not null default '',
+  author_name         text not null default '',
+  author_email        text not null default '',
+  student_id          uuid references users(id) on delete set null,
+  branch              text not null default '',
+  additions           int  not null default 0,
+  deletions           int  not null default 0,
+  files_changed       jsonb not null default '[]',
+  details_loaded      boolean not null default false,
+  html_url            text not null default '',
+  committed_at        timestamptz not null,
+  unique (repo_name, sha)
+);
+create index if not exists team_commits_team_idx
+  on team_commits (team_id, committed_at desc);
 `
