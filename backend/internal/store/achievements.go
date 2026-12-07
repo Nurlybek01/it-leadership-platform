@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -55,9 +56,12 @@ var achievementXP = map[string]int{
 }
 
 var achievementBonusPoints = map[string]int{
-	"collector":  75,
-	"collection": 250,
-	"master":     500,
+	"all-lectures":    200,
+	"cinema":          75,
+	"collector":       75,
+	"collection":      250,
+	"master":          500,
+	"theory-practice": 100,
 }
 
 func metaAchievements(earnedIDs []string) []string {
@@ -235,11 +239,28 @@ func (s *Store) RecordMaterialDownload(ctx context.Context, userID, attachmentID
 	return tx.Commit(ctx)
 }
 
-func (s *Store) RecordFirstLectureView(ctx context.Context, userID, moduleID string) error {
+func (s *Store) RecordModuleView(ctx context.Context, userID, moduleID string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	var lockedID string
+	if err := tx.QueryRow(ctx,
+		`select id::text from users where id::text = $1 and role = 'student' for update`,
+		userID,
+	).Scan(&lockedID); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+
 	var published, firstPublished bool
-	err := s.pool.QueryRow(ctx, `
+	if err := tx.QueryRow(ctx, `
 		select exists (
-		         select 1 from lecture_modules where id::text = $1 and published
+		         select 1 from lecture_modules
+		         where id::text = $1 and published
 		       ),
 		       exists (
 		         select 1 from lecture_modules viewed
@@ -253,25 +274,150 @@ func (s *Store) RecordFirstLectureView(ctx context.Context, userID, moduleID str
 		           )
 		       )`,
 		moduleID,
-	).Scan(&published, &firstPublished)
-	if err != nil {
+	).Scan(&published, &firstPublished); err != nil {
 		return err
 	}
 	if !published {
 		return ErrNotFound
 	}
-	if !firstPublished {
-		return nil
+
+	if _, err := tx.Exec(ctx, `
+		insert into student_module_views (user_id, module_id)
+		values ($1, $2)
+		on conflict (user_id, module_id) do nothing`,
+		userID, moduleID,
+	); err != nil {
+		return err
+	}
+	if firstPublished {
+		if err := awardAchievement(ctx, tx, userID, "first-lecture", 50); err != nil {
+			return err
+		}
 	}
 
+	var publishedCount, viewedCount int
+	if err := tx.QueryRow(ctx, `
+		select count(*)::int, count(v.module_id)::int
+		from lecture_modules m
+		left join student_module_views v
+		  on v.module_id = m.id and v.user_id = $1
+		where m.published`,
+		userID,
+	).Scan(&publishedCount, &viewedCount); err != nil {
+		return err
+	}
+	if publishedCount > 0 && viewedCount == publishedCount {
+		if err := awardAchievement(ctx, tx, userID, "all-lectures", 200); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) RecordVideoCompletion(
+	ctx context.Context,
+	userID, moduleID, attachmentID string,
+) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
-	if err := awardAchievement(ctx, tx, userID, "first-lecture", 50); err != nil {
+	var lockedID string
+	if err := tx.QueryRow(ctx,
+		`select id::text from users where id::text = $1 and role = 'student' for update`,
+		userID,
+	).Scan(&lockedID); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
 		return err
+	}
+
+	var validVideo bool
+	if err := tx.QueryRow(ctx, `
+		select exists (
+		  select 1
+		  from module_attachments a
+		  join lecture_modules m on m.id = a.module_id
+		  where a.id::text = $1 and a.module_id::text = $2
+		    and a.kind = 'video_file' and m.published
+		)`,
+		attachmentID, moduleID,
+	).Scan(&validVideo); err != nil {
+		return err
+	}
+	if !validVideo {
+		return ErrNotFound
+	}
+	if err := awardAchievement(ctx, tx, userID, "cinema", 75); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) RecordTaskStart(ctx context.Context, userID, taskID string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	var lockedID string
+	if err := tx.QueryRow(ctx,
+		`select id::text from users where id::text = $1 and role = 'student' for update`,
+		userID,
+	).Scan(&lockedID); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+
+	var moduleID string
+	if err := tx.QueryRow(ctx, `
+		select t.module_id::text
+		from module_tasks t
+		join lecture_modules m on m.id = t.module_id
+		where t.id::text = $1 and t.published and m.published`,
+		taskID,
+	).Scan(&moduleID); errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+
+	var startedAt time.Time
+	err = tx.QueryRow(ctx, `
+		select started_at from student_task_starts
+		where user_id = $1 and task_id::text = $2`,
+		userID, taskID,
+	).Scan(&startedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `
+			insert into student_task_starts (user_id, task_id)
+			values ($1, $2)
+			returning started_at`,
+			userID, taskID,
+		).Scan(&startedAt)
+	}
+	if err != nil {
+		return err
+	}
+
+	var studiedBeforeStart bool
+	if err := tx.QueryRow(ctx, `
+		select exists (
+		  select 1 from student_module_views
+		  where user_id = $1 and module_id::text = $2 and viewed_at <= $3
+		)`,
+		userID, moduleID, startedAt,
+	).Scan(&studiedBeforeStart); err != nil {
+		return err
+	}
+	if studiedBeforeStart {
+		if err := awardAchievement(ctx, tx, userID, "theory-practice", 100); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
 }

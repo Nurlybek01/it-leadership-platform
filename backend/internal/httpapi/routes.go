@@ -68,6 +68,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/modules", authed(a.listModules))
 	mux.Handle("GET /api/modules/{id}", authed(a.getModule))
 	mux.Handle("POST /api/modules/{id}/view", student(a.recordModuleView))
+	mux.Handle("POST /api/modules/{id}/attachments/{aid}/complete", student(a.recordVideoCompletion))
 	mux.Handle("POST /api/modules", teacher(a.createModule))
 	mux.Handle("PUT /api/modules/{id}", teacher(a.updateModule))
 	mux.Handle("DELETE /api/modules/{id}", teacher(a.deleteModule))
@@ -88,6 +89,7 @@ func (a *API) routes() http.Handler {
 
 	// Задания
 	mux.Handle("GET /api/tasks", authed(a.listTasks))
+	mux.Handle("POST /api/tasks/{id}/start", student(a.recordTaskStart))
 	mux.Handle("POST /api/tasks", teacher(a.createTask))
 	mux.Handle("PUT /api/tasks/{id}", teacher(a.updateTask))
 	mux.Handle("DELETE /api/tasks/{id}", teacher(a.deleteTask))

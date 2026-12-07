@@ -3,7 +3,13 @@ import { mediaSrc } from '../model/lecture'
 
 // Свой файл — нативный <video> (перемотка работает за счёт Range на бэкенде),
 // YouTube/Vimeo — iframe с embed-адресом, который собран и проверен сервером.
-export function VideoPlayer({ attachment }: { attachment: Attachment }) {
+export function VideoPlayer({
+  attachment,
+  onEnded,
+}: {
+  attachment: Attachment;
+  onEnded?: () => void;
+}) {
   if (attachment.kind === 'video_link') {
     return (
       <div className="aspect-video overflow-hidden rounded-lg bg-ink-950">
@@ -26,6 +32,7 @@ export function VideoPlayer({ attachment }: { attachment: Attachment }) {
       preload="metadata"
       src={mediaSrc(attachment)}
       title={attachment.title}
+      onEnded={onEnded}
     >
       Ваш браузер не поддерживает воспроизведение видео.
     </video>

@@ -49,6 +49,7 @@ function ModuleDetail({ id }: { id: string }) {
     `/api/modules/${id}`,
   );
   const [viewError, setViewError] = useState("");
+  const [videoError, setVideoError] = useState("");
 
   useEffect(() => {
     if (!module) return;
@@ -95,6 +96,19 @@ function ModuleDetail({ id }: { id: string }) {
 
   const videos = module.attachments.filter(isVideo);
   const files = module.attachments.filter((item) => !isVideo(item));
+  const recordVideoCompletion = (attachmentId: string) => {
+    setVideoError("");
+    void api<void>(
+      `/api/modules/${module.id}/attachments/${attachmentId}/complete`,
+      { method: "POST" },
+    ).catch((requestError: unknown) => {
+      setVideoError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Не удалось записать завершение видео.",
+      );
+    });
+  };
 
   return (
     <div>
@@ -102,6 +116,11 @@ function ModuleDetail({ id }: { id: string }) {
       {viewError && (
         <p className="mt-4 text-body-sm text-red-600" role="alert">
           Не удалось сохранить просмотр лекции: {viewError}
+        </p>
+      )}
+      {videoError && (
+        <p className="mt-4 text-body-sm text-red-600" role="alert">
+          Не удалось сохранить просмотр видео: {videoError}
         </p>
       )}
       <header className="mb-6 mt-5">
@@ -125,7 +144,10 @@ function ModuleDetail({ id }: { id: string }) {
           </h2>
           {videos.map((video) => (
             <figure className={cardClass} key={video.id}>
-              <VideoPlayer attachment={video} />
+              <VideoPlayer
+                attachment={video}
+                onEnded={() => recordVideoCompletion(video.id)}
+              />
               <figcaption className="mt-3 text-body-sm font-semibold text-ink-800">
                 {video.title}
               </figcaption>

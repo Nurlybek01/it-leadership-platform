@@ -227,6 +227,18 @@ create table if not exists student_downloaded_attachments (
   downloaded_at  timestamptz not null default now(),
   primary key (user_id, attachment_id)
 );
+create table if not exists student_module_views (
+  user_id    uuid not null references users(id) on delete cascade,
+  module_id  uuid not null references lecture_modules(id) on delete cascade,
+  viewed_at  timestamptz not null default now(),
+  primary key (user_id, module_id)
+);
+create table if not exists student_task_starts (
+  user_id    uuid not null references users(id) on delete cascade,
+  task_id    uuid not null references module_tasks(id) on delete cascade,
+  started_at timestamptz not null default now(),
+  primary key (user_id, task_id)
+);
 alter table student_achievements
   add column if not exists points int not null default 0;
 update student_achievements
@@ -237,6 +249,9 @@ set points = case badge_id
   when 'collector' then 75
   when 'collection' then 250
   when 'master' then 500
+  when 'all-lectures' then 200
+  when 'cinema' then 75
+  when 'theory-practice' then 100
   else points
 end
 where points = 0;

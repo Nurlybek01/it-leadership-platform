@@ -5,6 +5,7 @@ import {
   type ModuleTask,
 } from "../../../../entities/task/model/types";
 import { navigate } from "../../../../shared/lib/router";
+import { api } from "../../../../shared/api/client";
 import { useApiData } from "../../../../shared/lib/useApiData";
 import { Icon } from "../../../../shared/ui/Icon";
 import { Markdown } from "../../../../shared/ui/Markdown";
@@ -30,19 +31,35 @@ function groupByModule(tasks: ModuleTask[]): ModuleGroup[] {
 export function ProjectsPage() {
   const { data: tasks, error, loading } = useApiData<ModuleTask[]>("/api/tasks");
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const [taskStartError, setTaskStartError] = useState("");
 
-  const toggle = (id: string) =>
+  const recordTaskStart = (id: string) => {
+    setTaskStartError("");
+    void api<void>(`/api/tasks/${id}/start`, { method: "POST" }).catch(
+      (requestError: unknown) => {
+        setTaskStartError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Не удалось записать начало задания.",
+        );
+      },
+    );
+  };
+
+  const isOpen = (id: string) => openIds.has(id);
+
+  const toggle = (id: string) => {
+    const currentlyOpen = isOpen(id);
+    if (!currentlyOpen) recordTaskStart(id);
     setOpenIds((current) => {
       const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
+      if (currentlyOpen) next.delete(id);
+      else next.add(id);
       return next;
     });
+  };
 
   const groups = groupByModule(tasks ?? []);
-  // первое задание раскрыто по умолчанию, пока студент сам ничего не открывал
-  const firstId = tasks?.[0]?.id;
-  const isOpen = (id: string) =>
-    openIds.size === 0 && id === firstId ? true : openIds.has(id);
 
   return (
     <section
@@ -71,6 +88,11 @@ export function ProjectsPage() {
       {error && (
         <p className="mt-8 text-body-sm text-red-600" role="alert">
           Не удалось загрузить задания: {error}
+        </p>
+      )}
+      {taskStartError && (
+        <p className="mt-4 text-body-sm text-red-600" role="alert">
+          Не удалось записать начало задания: {taskStartError}
         </p>
       )}
       {tasks && tasks.length === 0 && (

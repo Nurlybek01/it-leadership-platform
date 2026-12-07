@@ -22,13 +22,48 @@ func (a *API) myAchievements(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) recordModuleView(w http.ResponseWriter, r *http.Request) {
-	err := a.store.RecordFirstLectureView(
+	err := a.store.RecordModuleView(
 		r.Context(),
 		userFromContext(r.Context()).ID,
 		r.PathValue("id"),
 	)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "лекция не найдена")
+		return
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) recordVideoCompletion(w http.ResponseWriter, r *http.Request) {
+	err := a.store.RecordVideoCompletion(
+		r.Context(),
+		userFromContext(r.Context()).ID,
+		r.PathValue("id"),
+		r.PathValue("aid"),
+	)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "видео не найдено")
+		return
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) recordTaskStart(w http.ResponseWriter, r *http.Request) {
+	err := a.store.RecordTaskStart(
+		r.Context(),
+		userFromContext(r.Context()).ID,
+		r.PathValue("id"),
+	)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "задание не найдено")
 		return
 	}
 	if err != nil {
