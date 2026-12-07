@@ -9,6 +9,7 @@ export type User = {
   bio: string
   studyGroup: string
   direction: string
+  githubLogin?: string
 }
 
 export const roleLabels: Record<Role, string> = {

@@ -18,7 +18,10 @@ import (
 )
 
 func main() {
-	_ = godotenv.Load() // локальный запуск; в Docker переменные приходят из окружения
+	// Локальный запуск; в Docker переменные приходят из окружения. Секреты GitHub
+	// лежат в .env.local (он в .gitignore) и имеют приоритет над .env.
+	_ = godotenv.Load(".env.local")
+	_ = godotenv.Load()
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -38,9 +41,17 @@ func main() {
 	}
 	defer st.Close()
 
+	handler, err := httpapi.New(cfg, st)
+	if err != nil {
+		log.Fatal("api: ", err)
+	}
+	if cfg.GitHub.Enabled() {
+		log.Println("интеграция GitHub включена, организация:", cfg.GitHub.Org)
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.New(cfg, st),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

@@ -55,19 +55,18 @@ func (s *Store) TeamsForTeacher(ctx context.Context) ([]Group, error) {
 		order by t.created_at desc, t.id, m.position`)
 }
 
-// SetTeamLeader назначает лидера. Менять может любой участник команды; лидером
-// становится только участник той же команды. Для чужой команды — ErrNotFound.
-func (s *Store) SetTeamLeader(ctx context.Context, teamID, requesterID, leaderID string) error {
-	var teamExists, requesterIn, leaderIn bool
+// SetTeamLeader назначает лидера команды (делает преподаватель). Лидером становится
+// только участник этой команды. Для несуществующей команды — ErrNotFound.
+func (s *Store) SetTeamLeader(ctx context.Context, teamID, leaderID string) error {
+	var teamExists, leaderIn bool
 	if err := s.pool.QueryRow(ctx, `
 		select exists (select 1 from student_teams where id::text = $1),
-		       exists (select 1 from student_team_members where team_id::text = $1 and user_id::text = $2),
-		       exists (select 1 from student_team_members where team_id::text = $1 and user_id::text = $3)`,
-		teamID, requesterID, leaderID,
-	).Scan(&teamExists, &requesterIn, &leaderIn); err != nil {
+		       exists (select 1 from student_team_members where team_id::text = $1 and user_id::text = $2)`,
+		teamID, leaderID,
+	).Scan(&teamExists, &leaderIn); err != nil {
 		return err
 	}
-	if !teamExists || !requesterIn {
+	if !teamExists {
 		return ErrNotFound
 	}
 	if !leaderIn {

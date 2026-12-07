@@ -2,3 +2,5 @@
 .git
 *.md
 Dockerfile
+.env.local
+*.pem

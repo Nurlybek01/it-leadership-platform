@@ -7,15 +7,15 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-func (s *Store) StudyGroupsForTeacher(ctx context.Context, teacherID string) ([]Group, error) {
+// StudyGroupsForTeacher возвращает все учебные группы: они общие для всех преподавателей.
+func (s *Store) StudyGroupsForTeacher(ctx context.Context) ([]Group, error) {
 	return s.groupsWithMembers(ctx, `
 		select g.id::text, g.name, g.created_at, '',
 		       coalesce(u.id::text, ''), coalesce(u.name, ''), coalesce(lower(u.email), '')
 		from study_groups g
 		left join study_group_members m on m.group_id = g.id
 		left join users u on u.id = m.user_id
-		where g.created_by = $1
-		order by g.created_at desc, g.id, m.position`, teacherID)
+		order by g.created_at desc, g.id, m.position`)
 }
 
 func (s *Store) CreateStudyGroup(
@@ -47,7 +47,7 @@ func (s *Store) CreateStudyGroup(
 
 func (s *Store) UpdateStudyGroup(
 	ctx context.Context,
-	groupID, teacherID, name string,
+	groupID, name string,
 	studentIDs []string,
 ) error {
 	tx, err := s.pool.Begin(ctx)
@@ -57,8 +57,8 @@ func (s *Store) UpdateStudyGroup(
 	defer tx.Rollback(ctx) //nolint:errcheck
 
 	tag, err := tx.Exec(ctx,
-		`update study_groups set name = $1 where id::text = $2 and created_by::text = $3`,
-		name, groupID, teacherID)
+		`update study_groups set name = $1 where id::text = $2`,
+		name, groupID)
 	if err != nil {
 		return err
 	}
@@ -79,10 +79,10 @@ func (s *Store) UpdateStudyGroup(
 	return tx.Commit(ctx)
 }
 
-func (s *Store) DeleteStudyGroup(ctx context.Context, groupID, teacherID string) error {
+func (s *Store) DeleteStudyGroup(ctx context.Context, groupID string) error {
 	tag, err := s.pool.Exec(ctx,
-		`delete from study_groups where id::text = $1 and created_by::text = $2`,
-		groupID, teacherID)
+		`delete from study_groups where id::text = $1`,
+		groupID)
 	if err != nil {
 		return err
 	}

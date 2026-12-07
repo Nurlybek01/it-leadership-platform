@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import type { User } from "../../../../entities/user/model/types";
 import { directionLabels } from "../../../../entities/user/model/directions";
 import { api } from "../../../../shared/api/client";
+import type { GitHubStatus } from "../../../../entities/github/model/types";
 import {
   getEarnedBadges,
   getLevelInfo,
@@ -10,6 +11,14 @@ import {
 } from "../../achievements/model/achievements";
 
 const BIO_MAX = 500;
+const githubResults: Record<string, { ok: boolean; text: string }> = {
+  linked: { ok: true, text: "GitHub привязан." },
+  taken: { ok: false, text: "Этот GitHub-аккаунт уже привязан к другому студенту." },
+  denied: { ok: false, text: "Вы отменили вход через GitHub." },
+  expired: { ok: false, text: "Ссылка устарела. Попробуйте ещё раз." },
+  failed: { ok: false, text: "Не удалось подтвердить GitHub. Попробуйте ещё раз." },
+  disabled: { ok: false, text: "Интеграция с GitHub не настроена." },
+};
 const inputClass =
   "mt-2 w-full rounded-lg border border-(--color-border) px-3 py-2.5 text-body-sm text-ink-900 outline-none focus:border-brand-500";
 const labelClass = "block text-body-sm font-semibold text-ink-700";
@@ -39,6 +48,46 @@ export function ProfilePage({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [ghStatus, setGhStatus] = useState<GitHubStatus | null>(null);
+  const [ghBusy, setGhBusy] = useState(false);
+  const [ghResult] = useState(() => {
+    const code = new URLSearchParams(window.location.search).get("github");
+    return code ? (githubResults[code] ?? null) : null;
+  });
+
+  useEffect(() => {
+    // убираем ?github=… из адреса, чтобы сообщение не появлялось после обновления
+    if (new URLSearchParams(window.location.search).has("github")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    let isActive = true;
+    api<GitHubStatus>("/api/github/status")
+      .then((status) => {
+        if (isActive) setGhStatus(status);
+      })
+      .catch(() => {});
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  const linkGitHub = async () => {
+    setGhBusy(true);
+    setError("");
+    try {
+      const { url } = await api<{ url: string }>("/api/github/link", {
+        method: "POST",
+      });
+      window.location.assign(url);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Не удалось начать привязку GitHub.",
+      );
+      setGhBusy(false);
+    }
+  };
 
   useEffect(() => {
     let isActive = true;
@@ -239,6 +288,61 @@ export function ProfilePage({
             {isSaving ? "Сохраняем…" : "Сохранить"}
           </button>
         </form>
+
+        <section
+          aria-labelledby="profile-github-title"
+          className="rounded-xl border border-(--color-border) p-5 sm:p-6 xl:col-span-2"
+          hidden={ghStatus !== null && !ghStatus.enabled && !ghResult}
+        >
+          <h2
+            className="text-heading-md font-bold text-ink-900"
+            id="profile-github-title"
+          >
+            GitHub
+          </h2>
+          {user.githubLogin ? (
+            <p className="mt-2 text-body-sm text-ink-700">
+              Привязан аккаунт{" "}
+              <a
+                className="font-semibold text-brand-700 underline"
+                href={`https://github.com/${user.githubLogin}`}
+                rel="noreferrer"
+                target="_blank"
+              >
+                @{user.githubLogin}
+              </a>
+              . Доступ к репозиторию команды выдаётся приглашением — примите его
+              на GitHub.
+            </p>
+          ) : (
+            <p className="mt-2 text-body-sm text-ink-500">
+              Практика проходит в репозитории команды на GitHub. Привяжите
+              аккаунт, чтобы вас пригласили.
+            </p>
+          )}
+          {ghResult && (
+            <p
+              className={`mt-3 text-body-sm ${ghResult.ok ? "text-success-600" : "text-red-600"}`}
+              role="status"
+            >
+              {ghResult.text}
+            </p>
+          )}
+          {ghStatus?.enabled && (
+            <button
+              className="mt-4 rounded-lg border border-brand-200 px-4 py-2 text-body-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+              disabled={ghBusy}
+              onClick={() => void linkGitHub()}
+              type="button"
+            >
+              {ghBusy
+                ? "Переходим на GitHub…"
+                : user.githubLogin
+                  ? "Привязать другой аккаунт"
+                  : "Привязать GitHub"}
+            </button>
+          )}
+        </section>
 
         <section
           aria-labelledby="profile-achievements-title"

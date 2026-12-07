@@ -15,7 +15,7 @@ var (
 )
 
 func (a *API) listTeacherStudyGroups(w http.ResponseWriter, r *http.Request) {
-	groups, err := a.store.StudyGroupsForTeacher(r.Context(), userFromContext(r.Context()).ID)
+	groups, err := a.store.StudyGroupsForTeacher(r.Context())
 	if err != nil {
 		serverError(w, err)
 		return
@@ -77,7 +77,6 @@ func (a *API) updateStudyGroup(w http.ResponseWriter, r *http.Request) {
 	err = a.store.UpdateStudyGroup(
 		r.Context(),
 		r.PathValue("id"),
-		userFromContext(r.Context()).ID,
 		name,
 		studentIDs,
 	)
@@ -100,7 +99,6 @@ func (a *API) deleteStudyGroup(w http.ResponseWriter, r *http.Request) {
 	err := a.store.DeleteStudyGroup(
 		r.Context(),
 		r.PathValue("id"),
-		userFromContext(r.Context()).ID,
 	)
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "учебная группа не найдена")

@@ -26,6 +26,7 @@ type User struct {
 	Direction    string `json:"direction"`
 	GroupID      string `json:"groupId,omitempty"`
 	GroupName    string `json:"groupName,omitempty"`
+	GitHubLogin  string `json:"githubLogin"`
 	PasswordHash string `json:"-"`
 }
 
@@ -37,7 +38,8 @@ const userCols = `id, name, email, role, nickname, bio,
 		join study_groups sg on sg.id = m.group_id
 		where m.user_id = users.id
 	), '') as study_group,
-	direction, password_hash`
+	direction, password_hash,
+	coalesce((select login from github_accounts ga where ga.user_id = users.id), '') as github_login`
 
 func (s *Store) CreateUser(ctx context.Context, name, email, hash string, role Role) (User, error) {
 	u := User{Name: name, Email: email, Role: role}
@@ -53,7 +55,7 @@ func (s *Store) CreateUser(ctx context.Context, name, email, hash string, role R
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Nickname, &u.Bio, &u.StudyGroup, &u.Direction, &u.PasswordHash)
+	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Nickname, &u.Bio, &u.StudyGroup, &u.Direction, &u.PasswordHash, &u.GitHubLogin)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -91,7 +93,8 @@ func (s *Store) ListByRole(ctx context.Context, role Role) ([]User, error) {
 func (s *Store) ListStudents(ctx context.Context) ([]User, error) {
 	rows, err := s.pool.Query(ctx, `
 		select u.id, u.name, u.email, u.role, u.nickname, u.bio, coalesce(g.name, ''),
-		       u.direction, u.password_hash, coalesce(m.group_id::text, ''), coalesce(g.name, '')
+		       u.direction, u.password_hash, coalesce(m.group_id::text, ''), coalesce(g.name, ''),
+		       coalesce((select ga.login from github_accounts ga where ga.user_id = u.id), '')
 		from users u
 		left join study_group_members m on m.user_id = u.id
 		left join study_groups g on g.id = m.group_id
@@ -106,7 +109,7 @@ func (s *Store) ListStudents(ctx context.Context) ([]User, error) {
 		var u User
 		if err := rows.Scan(
 			&u.ID, &u.Name, &u.Email, &u.Role, &u.Nickname, &u.Bio, &u.StudyGroup,
-			&u.Direction, &u.PasswordHash, &u.GroupID, &u.GroupName,
+			&u.Direction, &u.PasswordHash, &u.GroupID, &u.GroupName, &u.GitHubLogin,
 		); err != nil {
 			return nil, err
 		}

@@ -23,6 +23,11 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/me", authed(a.me))
 	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
 
+	// GitHub: статус интеграции, привязка аккаунта студента
+	mux.Handle("GET /api/github/status", authed(a.githubStatus))
+	mux.Handle("POST /api/github/link", student(a.startGitHubLink))
+	mux.HandleFunc("GET /api/github/callback", a.githubCallback) // возврат из браузера: без заголовка Authorization
+
 	// Студенты
 	mux.Handle("GET /api/students", teacher(a.listStudents))
 	mux.Handle("GET /api/students/lookup", student(a.lookupStudent))
@@ -30,7 +35,10 @@ func (a *API) routes() http.Handler {
 	// Команды (студенты); /api/groups — прежние имена маршрутов
 	mux.Handle("GET /api/teams", student(a.listTeams))
 	mux.Handle("POST /api/teams", student(a.createTeam))
-	mux.Handle("PUT /api/teams/{id}/leader", student(a.setTeamLeader))
+	mux.Handle("GET /api/teams/{id}/github", student(a.getTeamGitHub))
+	mux.Handle("GET /api/teams/{id}/readme", student(a.getTeamReadme))
+	mux.Handle("POST /api/teams/{id}/repo",student(a.createTeamRepo))
+	mux.Handle("POST /api/teams/{id}/repo/invites", student(a.resendTeamInvites))
 	mux.Handle("GET /api/groups", student(a.listTeams))
 	mux.Handle("POST /api/groups", student(a.createTeam))
 
@@ -40,6 +48,9 @@ func (a *API) routes() http.Handler {
 	mux.Handle("PUT /api/teacher/study-groups/{id}", teacher(a.updateStudyGroup))
 	mux.Handle("DELETE /api/teacher/study-groups/{id}", teacher(a.deleteStudyGroup))
 	mux.Handle("GET /api/teacher/teams", teacher(a.listTeacherTeams))
+	mux.Handle("PUT /api/teacher/teams/{id}/leader", teacher(a.setTeamLeader))
+	mux.Handle("GET /api/teacher/teams/github", teacher(a.listTeacherTeamsGitHub))
+	mux.Handle("GET /api/teacher/teams/{id}/readme", teacher(a.getTeacherTeamReadme))
 	mux.Handle("GET /api/teacher/groups", teacher(a.listTeacherStudyGroups))
 	mux.Handle("POST /api/teacher/groups", teacher(a.createStudyGroup))
 	mux.Handle("PUT /api/teacher/groups/{id}", teacher(a.updateStudyGroup))

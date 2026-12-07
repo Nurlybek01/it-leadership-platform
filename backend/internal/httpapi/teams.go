@@ -117,7 +117,7 @@ func (a *API) setTeamLeader(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "укажите участника")
 		return
 	}
-	err := a.store.SetTeamLeader(r.Context(), r.PathValue("id"), userFromContext(r.Context()).ID, userID)
+	err := a.store.SetTeamLeader(r.Context(), r.PathValue("id"), userID)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "команда не найдена")
@@ -126,6 +126,10 @@ func (a *API) setTeamLeader(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		serverError(w, err)
 	default:
+		// Права на репозиторий следуют за лидером: прежнего понижаем, нового повышаем.
+		if team, err := a.store.TeamByID(r.Context(), r.PathValue("id")); err == nil {
+			a.syncTeam(r.Context(), team)
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
