@@ -14,6 +14,7 @@ import (
 type semesterResponse struct {
 	Status     string `json:"status"`
 	StartDate  string `json:"startDate"`
+	EndDate    string `json:"endDate,omitempty"` // последний день 15-й недели
 	Week       int    `json:"week"`
 	TotalWeeks int    `json:"totalWeeks"`
 	WeekStart  string `json:"weekStart,omitempty"`
@@ -25,12 +26,18 @@ func midnight(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
 }
 
+// semesterEnd — последний день последней (15-й) учебной недели.
+func semesterEnd(start time.Time) time.Time {
+	return start.AddDate(0, 0, store.SemesterWeeks*7-1)
+}
+
 func buildSemester(start time.Time, ok bool, now time.Time) semesterResponse {
 	res := semesterResponse{Status: "unset", TotalWeeks: store.SemesterWeeks}
 	if !ok {
 		return res
 	}
 	res.StartDate = start.Format(store.DateLayout)
+	res.EndDate = semesterEnd(start).Format(store.DateLayout)
 	// Разница в календарных днях, а не в часах: переход на летнее время не сдвигает неделю.
 	today := midnight(now)
 	days := int(today.Sub(start).Hours()/24 + 0.5)

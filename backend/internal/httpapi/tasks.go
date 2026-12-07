@@ -64,6 +64,43 @@ func parseTaskRequest(w http.ResponseWriter, r *http.Request) (store.TaskInput, 
 	return store.TaskInput{}, false
 }
 
+// checkDueDate проверяет срок сдачи: не раньше сегодняшнего дня и не позже последнего дня
+// семестра. Если дата начала семестра не задана, верхняя граница не проверяется.
+// Возвращает текст ошибки или пустую строку.
+func checkDueDate(due string, semesterStart time.Time, hasSemester bool, today time.Time) string {
+	d, err := time.ParseInLocation(store.DateLayout, due, time.Local)
+	if err != nil {
+		return "срок сдачи должен быть датой в формате ГГГГ-ММ-ДД"
+	}
+	if d.Before(midnight(today)) {
+		return "срок сдачи не может быть раньше сегодняшнего дня"
+	}
+	if hasSemester {
+		if end := semesterEnd(semesterStart); d.After(end) {
+			return "срок сдачи не может быть позже последнего дня семестра (" + end.Format("02.01.2006") + ")"
+		}
+	}
+	return ""
+}
+
+// validateDue применяет checkDueDate; неизменённый срок существующего задания не проверяется,
+// иначе нельзя было бы опубликовать или снять с публикации задание с уже прошедшим сроком.
+func (a *API) validateDue(w http.ResponseWriter, r *http.Request, due, unchanged string) bool {
+	if due == "" || due == unchanged {
+		return true
+	}
+	start, ok, err := a.store.SemesterStart(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return false
+	}
+	if msg := checkDueDate(due, start, ok, time.Now()); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return false
+	}
+	return true
+}
+
 func validDate(s string) bool {
 	_, err := time.Parse("2006-01-02", s)
 	return err == nil
@@ -72,6 +109,9 @@ func validDate(s string) bool {
 func (a *API) createTask(w http.ResponseWriter, r *http.Request) {
 	in, ok := parseTaskRequest(w, r)
 	if !ok {
+		return
+	}
+	if !a.validateDue(w, r, in.DueDate, "") {
 		return
 	}
 	t, err := a.store.CreateTask(r.Context(), in, userFromContext(r.Context()).ID)
@@ -90,7 +130,19 @@ func (a *API) updateTask(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	t, err := a.store.UpdateTask(r.Context(), r.PathValue("id"), in)
+	id := r.PathValue("id")
+	current, err := a.store.TaskByID(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "задание не найдено")
+		return
+	} else if err != nil {
+		serverError(w, err)
+		return
+	}
+	if !a.validateDue(w, r, in.DueDate, current.DueDate) {
+		return
+	}
+	t, err := a.store.UpdateTask(r.Context(), id, in)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "задание не найдено")

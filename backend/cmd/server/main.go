@@ -44,6 +44,9 @@ func main() {
 	if err != nil {
 		log.Fatal("api: ", err)
 	}
+	if cfg.GeminiAPIKey != "" {
+		log.Println("ИИ-помощник включён (Gemini)")
+	}
 	if cfg.GitHub.Enabled() {
 		log.Println("интеграция GitHub включена, организация:", cfg.GitHub.Org)
 	}

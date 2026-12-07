@@ -101,6 +101,10 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/teacher/submissions", teacher(a.listTeacherSubmissions))
 	mux.Handle("GET /api/teacher/submissions/pending", teacher(a.pendingSubmissions))
 	mux.Handle("GET /api/teacher/notifications", teacher(a.teacherNotifications))
+
+	// ИИ-помощник: черновик командного проекта
+	mux.Handle("GET /api/teacher/ai/status", teacher(a.aiStatus))
+	mux.Handle("POST /api/teacher/ai/project-draft", teacher(a.aiProjectDraft))
 	mux.Handle("PUT /api/teacher/submissions/{id}/review", teacher(a.reviewSubmission))
 
 	mux.Handle("GET /api/tasks", authed(a.listTasks))
