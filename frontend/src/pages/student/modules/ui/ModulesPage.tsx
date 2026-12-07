@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import {
   countLabel,
@@ -8,6 +9,7 @@ import {
   type ModuleSummary,
 } from "../../../../entities/module/model/lecture";
 import { VideoPlayer } from "../../../../entities/module/ui/VideoPlayer";
+import { api } from "../../../../shared/api/client";
 import { useApiData } from "../../../../shared/lib/useApiData";
 import { navigate } from "../../../../shared/lib/router";
 import { Icon } from "../../../../shared/ui/Icon";
@@ -46,6 +48,26 @@ function ModuleDetail({ id }: { id: string }) {
   const { data: module, error, loading } = useApiData<LectureModule>(
     `/api/modules/${id}`,
   );
+  const [viewError, setViewError] = useState("");
+
+  useEffect(() => {
+    if (!module) return;
+    let active = true;
+    api<void>(`/api/modules/${module.id}/view`, { method: "POST" }).catch(
+      (requestError: unknown) => {
+        if (active) {
+          setViewError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Не удалось отметить просмотр лекции.",
+          );
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [module]);
 
   if (loading) {
     return (
@@ -77,6 +99,11 @@ function ModuleDetail({ id }: { id: string }) {
   return (
     <div>
       <BackLink />
+      {viewError && (
+        <p className="mt-4 text-body-sm text-red-600" role="alert">
+          Не удалось сохранить просмотр лекции: {viewError}
+        </p>
+      )}
       <header className="mb-6 mt-5">
         <p className="text-label font-bold uppercase tracking-wider text-brand-600">
           Лекция

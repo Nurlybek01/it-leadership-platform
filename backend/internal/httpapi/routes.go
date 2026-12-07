@@ -22,6 +22,7 @@ func (a *API) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", a.login)
 	mux.Handle("GET /api/me", authed(a.me))
 	mux.Handle("PUT /api/me/profile", student(a.updateProfile))
+	mux.Handle("GET /api/me/achievements", student(a.myAchievements))
 
 	// GitHub: статус интеграции, привязка аккаунта студента
 	mux.Handle("GET /api/github/status", authed(a.githubStatus))
@@ -37,7 +38,7 @@ func (a *API) routes() http.Handler {
 	mux.Handle("POST /api/teams", student(a.createTeam))
 	mux.Handle("GET /api/teams/{id}/github", student(a.getTeamGitHub))
 	mux.Handle("GET /api/teams/{id}/readme", student(a.getTeamReadme))
-	mux.Handle("POST /api/teams/{id}/repo",student(a.createTeamRepo))
+	mux.Handle("POST /api/teams/{id}/repo", student(a.createTeamRepo))
 	mux.Handle("POST /api/teams/{id}/repo/invites", student(a.resendTeamInvites))
 	mux.Handle("GET /api/groups", student(a.listTeams))
 	mux.Handle("POST /api/groups", student(a.createTeam))
@@ -64,6 +65,7 @@ func (a *API) routes() http.Handler {
 	// Модули и вложения
 	mux.Handle("GET /api/modules", authed(a.listModules))
 	mux.Handle("GET /api/modules/{id}", authed(a.getModule))
+	mux.Handle("POST /api/modules/{id}/view", student(a.recordModuleView))
 	mux.Handle("POST /api/modules", teacher(a.createModule))
 	mux.Handle("PUT /api/modules/{id}", teacher(a.updateModule))
 	mux.Handle("DELETE /api/modules/{id}", teacher(a.deleteModule))

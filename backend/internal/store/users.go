@@ -126,10 +126,28 @@ type Profile struct {
 }
 
 func (s *Store) UpdateProfile(ctx context.Context, id string, p Profile) (User, error) {
-	return scanUser(s.pool.QueryRow(ctx,
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return User{}, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	u, err := scanUser(tx.QueryRow(ctx,
 		`update users set name = $2, nickname = $3, bio = $4, direction = $5
 		 where id::text = $1 returning `+userCols,
 		id, p.Name, p.Nickname, p.Bio, p.Direction))
+	if err != nil {
+		return User{}, err
+	}
+	if profileComplete(u) {
+		if err := awardAchievement(ctx, tx, id, "intro"); err != nil {
+			return User{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return User{}, err
+	}
+	return u, nil
 }
 
 func (s *Store) StudentByEmail(ctx context.Context, email, userID string) (User, error) {

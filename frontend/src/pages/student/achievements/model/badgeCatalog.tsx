@@ -58,25 +58,11 @@ export type BadgeGroup = {
   badges: BadgeDef[];
 };
 
-// Демо: что считается полученным. Позже заменится ответом API.
-const earnedIds = new Set([
-  "first-sprint",
-  "all-hands",
-  "zero-warnings",
-  "atomic",
-  "contributor-bronze",
-  "reviewer-bronze",
-  "sprinter-bronze",
-  "night-owl",
-  "intro",
-  "first-lecture",
-  "collection",
-]);
-
-export const isEarned = (id: string) => earnedIds.has(id);
-
-export function badgeState(badge: BadgeDef): BadgeState {
-  if (isEarned(badge.id)) return "earned";
+export function badgeState(
+  badge: BadgeDef,
+  earnedIds: ReadonlySet<string>,
+): BadgeState {
+  if (earnedIds.has(badge.id)) return "earned";
   return badge.secret ? "secret" : "locked";
 }
 

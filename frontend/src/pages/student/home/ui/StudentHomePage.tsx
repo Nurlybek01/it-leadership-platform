@@ -1,7 +1,8 @@
 import type { User } from '../../../../entities/user/model/types'
 import { directionLabels } from '../../../../entities/user/model/directions'
 import { Icon, type IconName } from '../../../../shared/ui/Icon'
-import { allBadges, getEarnedBadges, getLevelInfo, getTotalXp } from '../../achievements/model/achievements'
+import { allBadges, getLevelInfo } from '../../achievements/model/achievements'
+import { useAchievements } from '../../achievements/model/useAchievements'
 
 const staticStats = [
   { value: '68%', label: 'Общий прогресс', color: 'bg-brand-500' },
@@ -39,12 +40,11 @@ function getInitials(name: string) {
 
 export function StudentHomePage({ user }: { user: User }) {
   const firstName = user.name.split(' ')[0]
-  const earnedBadges = getEarnedBadges()
+  const { earnedBadges, totalXp, loading: achievementsLoading, error: achievementsError } = useAchievements()
   const recentBadges = earnedBadges.slice(-3).reverse()
-  const totalXp = getTotalXp()
   const stats = [
     ...staticStats,
-    { value: String(earnedBadges.length), label: 'Получено достижений', color: 'bg-success-500' },
+    { value: achievementsLoading ? '…' : achievementsError ? '—' : String(earnedBadges.length), label: 'Получено достижений', color: 'bg-success-500' },
   ]
   const { level, xpInLevel, xpForLevel } = getLevelInfo(totalXp)
 
@@ -82,11 +82,11 @@ export function StudentHomePage({ user }: { user: User }) {
           </div>
         </div>
         <div className="relative mt-6 flex items-center gap-3 border-t border-white/15 pt-4">
-          <span className="shrink-0 rounded-pill bg-white/15 px-3 py-1 text-body-xs font-bold">Уровень {level}</span>
+          <span className="shrink-0 rounded-pill bg-white/15 px-3 py-1 text-body-xs font-bold">Уровень {achievementsLoading ? '…' : achievementsError ? '—' : level}</span>
           <div className="h-2 flex-1 overflow-hidden rounded-pill bg-white/15" role="progressbar" aria-label="Прогресс до следующего уровня" aria-valuemin={0} aria-valuemax={xpForLevel} aria-valuenow={xpInLevel}>
             <div className="h-full rounded-pill bg-white" style={{ width: `${(xpInLevel / xpForLevel) * 100}%` }} />
           </div>
-          <span className="shrink-0 text-body-xs font-semibold tabular-nums">{totalXp} XP</span>
+          <span className="shrink-0 text-body-xs font-semibold tabular-nums">{achievementsLoading ? '…' : achievementsError ? '—' : `${totalXp} XP`}</span>
         </div>
         <p className="relative mt-4 text-body-sm leading-relaxed text-white/85">
           {user.bio || 'Расскажите о себе в профиле — нажмите на свою почту в правом верхнем углу.'}
@@ -181,8 +181,11 @@ export function StudentHomePage({ user }: { user: User }) {
         <article className="rounded-xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8">
           <p className="text-label font-bold uppercase text-brand-600">Твои успехи</p>
           <h2 className="mt-2 text-heading-lg font-bold text-ink-950">Достижения</h2>
+          {achievementsError && <p className="mt-4 text-body-sm text-red-600" role="alert">Не удалось загрузить достижения: {achievementsError}</p>}
           <div className="mt-5 space-y-4">
-            {recentBadges.map((badge) => (
+            {achievementsLoading ? (
+              <p className="text-body-sm text-ink-500" role="status">Загружаем достижения…</p>
+            ) : recentBadges.map((badge) => (
               <div className="flex items-center gap-3" key={badge.id}>
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-md text-white [&>svg]:size-5" style={{ backgroundColor: badge.colorInner }}>{badge.icon}</span>
                 <div className="min-w-0">
@@ -191,9 +194,9 @@ export function StudentHomePage({ user }: { user: User }) {
                 </div>
               </div>
             ))}
-            {recentBadges.length === 0 && <p className="text-body-sm text-ink-500">Пока нет достижений — всё впереди.</p>}
+            {!achievementsLoading && !achievementsError && recentBadges.length === 0 && <p className="text-body-sm text-ink-500">Пока нет достижений — всё впереди.</p>}
           </div>
-          <div className="mt-6 rounded-lg bg-ink-50 p-3 text-body-xs leading-relaxed text-ink-500">Открыто {earnedBadges.length} из {allBadges.length} достижений. Полный список — во вкладке «Достижения».</div>
+          <div className="mt-6 rounded-lg bg-ink-50 p-3 text-body-xs leading-relaxed text-ink-500">Открыто {achievementsLoading ? '…' : achievementsError ? '—' : earnedBadges.length} из {allBadges.length} достижений. Полный список — во вкладке «Достижения».</div>
         </article>
       </section>
     </>

@@ -1,4 +1,4 @@
-import { badgeGroups, isEarned, type BadgeDef } from "./badgeCatalog";
+import { badgeGroups, type BadgeDef } from "./badgeCatalog";
 
 export type Badge = BadgeDef & { colorOuter: string; colorInner: string };
 
@@ -11,10 +11,11 @@ export const allBadges: Badge[] = badgeGroups.flatMap((group) =>
   })),
 );
 
-export const getEarnedBadges = () => allBadges.filter((badge) => isEarned(badge.id));
+export const getEarnedBadges = (earnedIds: ReadonlySet<string>) =>
+  allBadges.filter((badge) => earnedIds.has(badge.id));
 
-export const getTotalXp = () =>
-  getEarnedBadges().reduce((sum, badge) => sum + badge.xp, 0);
+export const getTotalXp = (earnedIds: ReadonlySet<string>) =>
+  getEarnedBadges(earnedIds).reduce((sum, badge) => sum + badge.xp, 0);
 
 // Уровень N начинается с 100·(N−1)² XP: 0, 100, 400, 900, 1600…
 export function getLevelInfo(xp: number) {

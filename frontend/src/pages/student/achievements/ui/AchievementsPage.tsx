@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
-import {
-  allBadges,
-  getEarnedBadges,
-  getLevelInfo,
-  getTotalXp,
-} from "../model/achievements";
+import { allBadges, getLevelInfo } from "../model/achievements";
+import { useAchievements } from "../model/useAchievements";
 import { badgeGroups, badgeState } from "../model/badgeCatalog";
 import { AchievementBadge } from "./AchievementBadge";
 
@@ -29,13 +25,27 @@ function Section({
 }
 
 export function AchievementsPage() {
-  const totalXp = getTotalXp();
+  const { earnedIds, earnedBadges, totalXp, loading, error } = useAchievements();
   const stats = [
-    { label: "Получено XP", value: String(totalXp) },
-    { label: "Уровень", value: String(getLevelInfo(totalXp).level) },
+    {
+      label: "Получено XP",
+      value: loading ? "…" : error ? "—" : String(totalXp),
+    },
+    {
+      label: "Уровень",
+      value: loading
+        ? "…"
+        : error
+          ? "—"
+          : String(getLevelInfo(totalXp).level),
+    },
     {
       label: "Достижений открыто",
-      value: `${getEarnedBadges().length} из ${allBadges.length}`,
+      value: loading
+        ? "…"
+        : error
+          ? "—"
+          : `${earnedBadges.length} из ${allBadges.length}`,
     },
   ];
 
@@ -69,8 +79,13 @@ export function AchievementsPage() {
           </div>
         ))}
       </dl>
+      {error && (
+        <p className="mt-4 text-body-sm text-red-600" role="alert">
+          Не удалось загрузить достижения: {error}
+        </p>
+      )}
 
-      {badgeGroups.map((group) => (
+      {!loading && !error && badgeGroups.map((group) => (
         <Section hint={group.hint} key={group.id} title={group.title}>
           {group.badges.map((badge) => (
             <li className="list-none" key={badge.id}>
@@ -79,7 +94,7 @@ export function AchievementsPage() {
                 colorOuter={(badge.colors ?? group).colorOuter}
                 description={badge.description}
                 icon={badge.icon}
-                state={badgeState(badge)}
+                state={badgeState(badge, earnedIds)}
                 title={badge.title}
                 xp={badge.xp}
               />

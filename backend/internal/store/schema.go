@@ -2,7 +2,7 @@ package store
 
 // Схема БД. Применяется при каждом старте (всё идемпотентно: if not exists / do $migration$).
 // Порядок важен: модули ссылаются на users, задания — на модули.
-const schema = coreSchema + modulesSchema + tasksSchema + journalSchema + githubSchema
+const schema = coreSchema + modulesSchema + tasksSchema + journalSchema + githubSchema + achievementsSchema
 
 const coreSchema = `
 create table if not exists users (
@@ -210,5 +210,14 @@ create table if not exists team_repos (
   repo_name  text not null unique,
   created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now()
+);
+`
+
+const achievementsSchema = `
+create table if not exists student_achievements (
+  user_id   uuid not null references users(id) on delete cascade,
+  badge_id  text not null,
+  earned_at timestamptz not null default now(),
+  primary key (user_id, badge_id)
 );
 `

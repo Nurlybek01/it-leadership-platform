@@ -4,11 +4,8 @@ import type { User } from "../../../../entities/user/model/types";
 import { directionLabels } from "../../../../entities/user/model/directions";
 import { api } from "../../../../shared/api/client";
 import type { GitHubStatus } from "../../../../entities/github/model/types";
-import {
-  getEarnedBadges,
-  getLevelInfo,
-  getTotalXp,
-} from "../../achievements/model/achievements";
+import { getLevelInfo } from "../../achievements/model/achievements";
+import { useAchievements } from "../../achievements/model/useAchievements";
 
 const BIO_MAX = 500;
 const githubResults: Record<string, { ok: boolean; text: string }> = {
@@ -50,6 +47,13 @@ export function ProfilePage({
   const [isSaving, setIsSaving] = useState(false);
   const [ghStatus, setGhStatus] = useState<GitHubStatus | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
+  const [achievementsReload, setAchievementsReload] = useState(0);
+  const {
+    earnedBadges: earned,
+    totalXp,
+    loading: achievementsLoading,
+    error: achievementsError,
+  } = useAchievements(achievementsReload);
   const [ghResult] = useState(() => {
     const code = new URLSearchParams(window.location.search).get("github");
     return code ? (githubResults[code] ?? null) : null;
@@ -109,8 +113,6 @@ export function ProfilePage({
     };
   }, [onSaved]);
 
-  const earned = getEarnedBadges();
-  const totalXp = getTotalXp();
   const { level, xpInLevel, xpForLevel, toNext } = getLevelInfo(totalXp);
 
   const field =
@@ -132,6 +134,7 @@ export function ProfilePage({
       });
       onSaved(updated);
       setSaved(true);
+      setAchievementsReload((version) => version + 1);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -175,7 +178,8 @@ export function ProfilePage({
           </p>
           <div className="mt-4 flex items-center gap-3">
             <span className="shrink-0 rounded-full bg-brand-600 px-3 py-1 text-body-xs font-bold text-white">
-              Уровень {level}
+              Уровень{" "}
+              {achievementsLoading ? "…" : achievementsError ? "—" : level}
             </span>
             <div
               aria-label="Прогресс до следующего уровня"
@@ -191,11 +195,19 @@ export function ProfilePage({
               />
             </div>
             <span className="shrink-0 text-body-xs font-semibold tabular-nums text-ink-700">
-              {totalXp} XP
+              {achievementsLoading
+                ? "…"
+                : achievementsError
+                  ? "—"
+                  : `${totalXp} XP`}
             </span>
           </div>
           <p className="mt-1.5 text-body-xs text-ink-500">
-            До уровня {level + 1} осталось {toNext} XP
+            {achievementsLoading
+              ? "Загрузка достижений…"
+              : achievementsError
+                ? "Не удалось загрузить прогресс."
+                : `До уровня ${level + 1} осталось ${toNext} XP`}
           </p>
         </div>
       </div>
@@ -355,34 +367,46 @@ export function ProfilePage({
             Достижения
           </h2>
           <p className="mt-1 text-body-sm text-ink-500">
-            Получено: {earned.length}
+            Получено:{" "}
+            {achievementsLoading
+              ? "…"
+              : achievementsError
+                ? "—"
+                : earned.length}
           </p>
-          {earned.length === 0 ? (
-            <p className="mt-4 text-body-sm text-ink-500">
-              Пока нет достижений — всё впереди.
+          {achievementsError && (
+            <p className="mt-4 text-body-sm text-red-600" role="alert">
+              Не удалось загрузить достижения: {achievementsError}
             </p>
-          ) : (
-            <ul className="mt-4 space-y-2">
-              {earned.map((item) => (
-                <li
-                  className="flex items-center gap-3 rounded-lg bg-ink-50 px-3 py-2"
-                  key={item.id}
-                >
-                  <span
-                    className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white [&>svg]:size-5"
-                    style={{ backgroundColor: item.colorInner }}
+          )}
+          {!achievementsLoading && !achievementsError && (
+            earned.length === 0 ? (
+              <p className="mt-4 text-body-sm text-ink-500">
+                Пока нет достижений — всё впереди.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {earned.map((item) => (
+                  <li
+                    className="flex items-center gap-3 rounded-lg bg-ink-50 px-3 py-2"
+                    key={item.id}
                   >
-                    {item.icon}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-body-sm font-semibold text-ink-800">
-                    {item.title}
-                  </span>
-                  <span className="shrink-0 text-body-xs font-bold text-brand-700">
-                    +{item.xp} XP
-                  </span>
-                </li>
-              ))}
-            </ul>
+                    <span
+                      className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white [&>svg]:size-5"
+                      style={{ backgroundColor: item.colorInner }}
+                    >
+                      {item.icon}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-body-sm font-semibold text-ink-800">
+                      {item.title}
+                    </span>
+                    <span className="shrink-0 text-body-xs font-bold text-brand-700">
+                      +{item.xp} XP
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
           )}
         </section>
       </div>
