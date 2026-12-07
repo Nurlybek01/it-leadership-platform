@@ -8,6 +8,7 @@ import { navigate } from "../../../../shared/lib/router";
 import { useApiData } from "../../../../shared/lib/useApiData";
 import { Icon } from "../../../../shared/ui/Icon";
 import { Markdown } from "../../../../shared/ui/Markdown";
+import { ProjectRules } from "../../../../entities/task/ui/ProjectRules";
 
 type ModuleGroup = { moduleId: string; moduleTitle: string; tasks: ModuleTask[] };
 
@@ -39,7 +40,7 @@ export function ProjectsPage() {
     });
 
   const groups = groupByModule(tasks ?? []);
-  // первое задание раскрыто по умолчанию, пока студент сам ничего не открывал
+  // первый проект раскрыт по умолчанию, пока студент сам ничего не открывал
   const firstId = tasks?.[0]?.id;
   const isOpen = (id: string) =>
     openIds.size === 0 && id === firstId ? true : openIds.has(id);
@@ -59,23 +60,23 @@ export function ProjectsPage() {
         Командные проекты
       </h1>
       <p className="mt-2 max-w-2xl text-body-md text-ink-600">
-        Задания для команды по неделям. Каждое относится к модулю: сначала
-        изучите лекцию, затем выполните задание вместе с командой.
+        Проекты для команды по неделям. Каждый относится к модулю: сначала
+        изучите лекцию, затем выполните проект вместе с командой.
       </p>
 
       {loading && (
         <p className="mt-8 text-body-sm text-ink-500" role="status">
-          Загружаем задания…
+          Загружаем проекты…
         </p>
       )}
       {error && (
         <p className="mt-8 text-body-sm text-red-600" role="alert">
-          Не удалось загрузить задания: {error}
+          Не удалось загрузить проекты: {error}
         </p>
       )}
       {tasks && tasks.length === 0 && (
         <p className="mt-8 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
-          Преподаватель пока не опубликовал задания.
+          Преподаватель пока не опубликовал проекты.
         </p>
       )}
 
@@ -143,6 +144,7 @@ export function ProjectsPage() {
                     </button>
                     {open && (
                       <div className="border-t border-(--color-border) p-5 sm:p-6">
+                        <ProjectRules />
                         {task.description.trim() ? (
                           <Markdown>{task.description}</Markdown>
                         ) : (
@@ -162,8 +164,8 @@ export function ProjectsPage() {
 
       {tasks && tasks.length > 0 && (
         <p className="mt-8 rounded-lg bg-ink-50 p-3 text-body-xs text-ink-500">
-          GitHub-репозиторий вашей команды для каждого модуля появится здесь
-          после подключения интеграции.
+          Репозиторий команды создаёт лидер во вкладке «Команда». Преподаватель
+          видит ваш README, коммиты и Kanban-доску.
         </p>
       )}
     </section>

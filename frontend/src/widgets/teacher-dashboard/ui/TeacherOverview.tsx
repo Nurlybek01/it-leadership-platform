@@ -34,7 +34,7 @@ export function TeacherOverview({ name }: { name: string }) {
             navigate("/dashboard/tasks");
           }}
         >
-          Добавить задание <Icon name="arrow" className="size-4" />
+          Добавить проект <Icon name="arrow" className="size-4" />
         </button>
       </div>
 
@@ -66,7 +66,7 @@ export function TeacherOverview({ name }: { name: string }) {
         <Stat value="78%" label="Средний прогресс" color="bg-accent-500" />
         <Stat
           value={tasks ? String(tasks.filter((task) => task.published).length) : "…"}
-          label="Активных заданий"
+          label="Активных проектов"
           color="bg-success-500"
         />
       </section>

@@ -51,7 +51,7 @@ export function TaskForm({
       setError(
         requestError instanceof Error
           ? requestError.message
-          : "Не удалось сохранить задание.",
+          : "Не удалось сохранить проект.",
       );
       setSaving(false);
     }
@@ -61,12 +61,12 @@ export function TaskForm({
     <Modal
       onClose={onClose}
       size="lg"
-      title={task ? "Редактирование задания" : "Новое задание для команд"}
+      title={task ? "Редактирование проекта" : "Новый проект для команд"}
     >
       {modules.length === 0 ? (
         <p className="mt-6 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-600">
           Сначала создайте хотя бы один модуль во вкладке «Модули»: каждое
-          задание привязывается к модулю.
+          проект привязывается к модулю.
         </p>
       ) : (
         <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
@@ -157,7 +157,7 @@ export function TaskForm({
             disabled={saving}
             type="submit"
           >
-            {saving ? "Сохраняем…" : task ? "Сохранить" : "Добавить задание"}
+            {saving ? "Сохраняем…" : task ? "Сохранить" : "Добавить проект"}
           </button>
         </form>
       )}
