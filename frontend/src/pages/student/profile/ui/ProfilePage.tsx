@@ -6,6 +6,7 @@ import { api } from "../../../../shared/api/client";
 import type { GitHubStatus } from "../../../../entities/github/model/types";
 import { getLevelInfo } from "../../achievements/model/achievements";
 import { useAchievements } from "../../achievements/model/useAchievements";
+import { ChangePasswordForm } from "../../../../features/auth/ui/ChangePasswordForm";
 
 const BIO_MAX = 500;
 const githubResults: Record<string, { ok: boolean; text: string }> = {
@@ -411,6 +412,9 @@ export function ProfilePage({
             )
           )}
         </section>
+        <div className="xl:col-span-2">
+          <ChangePasswordForm />
+        </div>
       </div>
     </section>
   );

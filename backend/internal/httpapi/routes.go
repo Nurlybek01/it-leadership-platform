@@ -25,11 +25,15 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/me/achievements", student(a.myAchievements))
 	mux.Handle("GET /api/me/bonus-shop", student(a.myBonusShop))
 	mux.Handle("POST /api/me/bonus-requests", student(a.createMyBonusRequest))
+	mux.Handle("PUT /api/me/teacher-profile", teacher(a.updateTeacherProfile))
+	mux.Handle("POST /api/me/password", authed(a.changePassword))
+	mux.Handle("POST /api/students/{id}/password-reset", teacher(a.resetStudentPassword))
 
 	// GitHub: статус интеграции, привязка аккаунта студента
 	mux.Handle("GET /api/github/status", authed(a.githubStatus))
 	mux.Handle("POST /api/github/link", student(a.startGitHubLink))
 	mux.HandleFunc("GET /api/github/callback", a.githubCallback) // возврат из браузера: без заголовка Authorization
+	mux.HandleFunc("POST /api/github/webhook", a.githubWebhook)  // от GitHub: проверяется подпись, не токен
 
 	// Студенты
 	mux.Handle("GET /api/students", teacher(a.listStudents))
@@ -40,6 +44,8 @@ func (a *API) routes() http.Handler {
 	mux.Handle("POST /api/teams", student(a.createTeam))
 	mux.Handle("GET /api/teams/{id}/github", student(a.getTeamGitHub))
 	mux.Handle("GET /api/teams/{id}/readme", student(a.getTeamReadme))
+	mux.Handle("GET /api/teams/{id}/board", student(a.getTeamBoard))
+	mux.Handle("PUT /api/teams/{id}/board", student(a.saveTeamBoard))
 	mux.Handle("POST /api/teams/{id}/repo", student(a.createTeamRepo))
 	mux.Handle("POST /api/teams/{id}/repo/invites", student(a.resendTeamInvites))
 	mux.Handle("GET /api/groups", student(a.listTeams))
@@ -53,6 +59,10 @@ func (a *API) routes() http.Handler {
 	mux.Handle("GET /api/teacher/teams", teacher(a.listTeacherTeams))
 	mux.Handle("PUT /api/teacher/teams/{id}/leader", teacher(a.setTeamLeader))
 	mux.Handle("GET /api/teacher/teams/github", teacher(a.listTeacherTeamsGitHub))
+	mux.Handle("GET /api/teacher/teams/contribution", teacher(a.listTeacherContributions))
+	mux.Handle("GET /api/teacher/teams/{id}/commits", teacher(a.listTeacherTeamCommits))
+	mux.Handle("POST /api/teacher/teams/{id}/commits/sync", teacher(a.syncTeacherTeamCommits))
+	mux.Handle("GET /api/teacher/teams/{id}/board", teacher(a.getTeacherTeamBoard))
 	mux.Handle("GET /api/teacher/teams/{id}/readme", teacher(a.getTeacherTeamReadme))
 	mux.Handle("GET /api/teacher/groups", teacher(a.listTeacherStudyGroups))
 	mux.Handle("POST /api/teacher/groups", teacher(a.createStudyGroup))
@@ -88,6 +98,22 @@ func (a *API) routes() http.Handler {
 	mux.Handle("POST /api/teacher/bonus-requests/{id}/review", teacher(a.reviewTeacherBonusRequest))
 
 	// Задания
+	// Учебная неделя: дата начала семестра задаётся преподавателем
+	mux.Handle("GET /api/semester", authed(a.getSemester))
+	mux.Handle("PUT /api/semester", teacher(a.setSemester))
+
+	// Сдача проектов командами и проверка преподавателем
+	mux.Handle("GET /api/submissions", student(a.mySubmissions))
+	mux.Handle("PUT /api/tasks/{id}/submission", student(a.submitWork))
+	mux.Handle("GET /api/teacher/submissions", teacher(a.listTeacherSubmissions))
+	mux.Handle("GET /api/teacher/submissions/pending", teacher(a.pendingSubmissions))
+	mux.Handle("GET /api/teacher/notifications", teacher(a.teacherNotifications))
+
+	// ИИ-помощник: черновик командного проекта
+	mux.Handle("GET /api/teacher/ai/status", teacher(a.aiStatus))
+	mux.Handle("POST /api/teacher/ai/project-draft", teacher(a.aiProjectDraft))
+	mux.Handle("PUT /api/teacher/submissions/{id}/review", teacher(a.reviewSubmission))
+
 	mux.Handle("GET /api/tasks", authed(a.listTasks))
 	mux.Handle("POST /api/tasks/{id}/start", student(a.recordTaskStart))
 	mux.Handle("POST /api/tasks", teacher(a.createTask))

@@ -202,6 +202,10 @@ func (a *API) syncUserTeams(ctx context.Context, userID string) {
 	}
 	for _, team := range teams {
 		a.syncTeam(ctx, team)
+		// Коммиты, сделанные до привязки, теперь можно приписать этому студенту.
+		if err := a.store.RematchTeamCommits(ctx, team.ID); err != nil {
+			log.Println("github: сопоставление коммитов:", err)
+		}
 	}
 }
 
@@ -486,6 +490,7 @@ func (a *API) createTeamRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.syncTeamAccess(ctx, team, name, logins) // сбои видны в статусах участников, повторить можно кнопкой
+	a.syncTeamCommitsAsync(team.ID, name)
 	repo := store.TeamRepo{TeamID: team.ID, Name: name}
 	writeJSON(w, http.StatusCreated, a.buildTeamView(ctx, team, &repo, logins, me.ID))
 }

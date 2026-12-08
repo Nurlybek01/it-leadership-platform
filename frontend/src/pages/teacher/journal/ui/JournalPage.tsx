@@ -9,10 +9,13 @@ import {
   type JournalGroup,
   type JournalScore,
 } from "../../../../entities/journal/model/types";
+import { journalTable } from "../../../../entities/journal/model/export";
 import { api } from "../../../../shared/api/client";
+import { downloadCsv, downloadXlsx } from "../../../../shared/lib/exportTable";
 import { followLink } from "../../../../shared/lib/router";
 import { useApiData } from "../../../../shared/lib/useApiData";
 import { Icon } from "../../../../shared/ui/Icon";
+import { useSemester } from "../../../../entities/semester/model/useSemester";
 import { journalPath } from "../../model/routes";
 import { GradeCell } from "./GradeCell";
 
@@ -122,6 +125,9 @@ function studentsLabel(count: number) {
 const gradeKey = (studentId: string, slot: string) => `${studentId}:${slot}`;
 
 function GroupJournalView({ groupId }: { groupId: string }) {
+  const { data: semester } = useSemester();
+  const currentSlot =
+    semester?.status === "active" ? `w${semester.week}` : null;
   const [journal, setJournal] = useState<GroupJournal | null>(null);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -152,6 +158,20 @@ function GroupJournalView({ groupId }: { groupId: string }) {
       [...grouped].map(([studentId, list]) => [studentId, toScoreMap(list)]),
     );
   }, [journal]);
+
+  const [exportError, setExportError] = useState("");
+  const exportJournal = async (format: "csv" | "xlsx") => {
+    if (!journal) return;
+    setExportError("");
+    const table = journalTable(journal.students, scoresByStudent);
+    const name = `Журнал ${journal.group.name} ${new Date().toISOString().slice(0, 10)}`;
+    try {
+      if (format === "csv") downloadCsv(table, name);
+      else await downloadXlsx(table, name, journal.group.name);
+    } catch {
+      setExportError("Не удалось сформировать файл.");
+    }
+  };
 
   // Сначала оценка уходит на сервер, и только потом попадает в таблицу.
   const setScore = async (
@@ -207,6 +227,33 @@ function GroupJournalView({ groupId }: { groupId: string }) {
         Рейтинг = недели 60% + РК 40%, итоговая = рейтинг 1 30% + рейтинг 2
         30% + экзамен 40%.
       </p>
+
+      {journal && journal.students.length > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <span className="text-body-sm font-semibold text-ink-700">
+            Скачать отчёт:
+          </span>
+          <button
+            className="rounded-md border border-brand-200 bg-white px-4 py-2 text-body-sm font-bold text-brand-700 hover:bg-brand-50"
+            onClick={() => void exportJournal("xlsx")}
+            type="button"
+          >
+            Excel (.xlsx)
+          </button>
+          <button
+            className="rounded-md border border-brand-200 bg-white px-4 py-2 text-body-sm font-bold text-brand-700 hover:bg-brand-50"
+            onClick={() => void exportJournal("csv")}
+            type="button"
+          >
+            CSV
+          </button>
+          {exportError && (
+            <span className="text-body-sm text-red-600" role="alert">
+              {exportError}
+            </span>
+          )}
+        </div>
+      )}
 
       {(loadError || actionError) && (
         <p
@@ -268,8 +315,9 @@ function GroupJournalView({ groupId }: { groupId: string }) {
                   .filter((column) => column.group === "rating1" || column.group === "rating2")
                   .map((column) => (
                     <th
-                      className={`border-b border-(--color-border) px-1 py-2 text-center align-bottom ${column.compute ? "min-w-24 bg-brand-50 text-brand-700" : column.control ? "min-w-16 bg-warning-50 text-warning-600" : "min-w-16"}`}
+                      className={`border-b border-(--color-border) px-1 py-2 text-center align-bottom ${column.compute ? "min-w-24 bg-brand-50 text-brand-700" : column.control ? "min-w-16 bg-warning-50 text-warning-600" : column.slot === currentSlot ? "min-w-16 rounded-t-md bg-brand-600 text-white" : "min-w-16"}`}
                       key={column.id}
+                      title={column.slot === currentSlot ? "Текущая учебная неделя" : undefined}
                     >
                       {column.header}
                     </th>
@@ -297,7 +345,7 @@ function GroupJournalView({ groupId }: { groupId: string }) {
                         </td>
                       ) : (
                         <td
-                          className={`border-b border-(--color-border) px-1 py-2 text-center ${column.control ? "bg-warning-50/70" : ""}`}
+                          className={`border-b border-(--color-border) px-1 py-2 text-center ${column.control ? "bg-warning-50/70" : column.slot === currentSlot ? "bg-brand-50" : ""}`}
                           key={column.id}
                         >
                           <GradeCell

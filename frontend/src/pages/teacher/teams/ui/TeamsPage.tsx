@@ -1,9 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { navigate } from "../../../../shared/lib/router";
 import { teacherActions } from "../../model/teacherStore";
 import { api } from "../../../../shared/api/client";
 import { accessStateLabels } from "../../../../entities/github/model/types";
-import type { TeamGitHub } from "../../../../entities/github/model/types";
+import type {
+  TeamContribution,
+  TeamGitHub,
+} from "../../../../entities/github/model/types";
+import { MemberContribution } from "../../../../entities/github/ui/MemberContribution";
+import { TeamCommits } from "../../../../entities/github/ui/TeamCommits";
+import { TeamBoardView } from "../../../../widgets/kanban/ui/TeamBoardView";
 import { TeamReadme } from "../../../../entities/github/ui/TeamReadme";
 
 type Team = {
@@ -39,6 +45,10 @@ function TeamsPanel({
   const [actionError, setActionError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [github, setGithub] = useState<Record<string, TeamGitHub>>({});
+  const [contribution, setContribution] = useState<Record<string, TeamContribution>>({});
+  // Вкладка и фильтр коммитов запоминаются отдельно для каждой команды.
+  const [tabs, setTabs] = useState<Record<string, TeamTab>>({});
+  const [commitFilters, setCommitFilters] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let isActive = true;
@@ -72,6 +82,23 @@ function TeamsPanel({
       isActive = false;
     };
   }, []);
+
+  const loadContribution = useCallback(() => {
+    api<TeamContribution[]>("/api/teacher/teams/contribution")
+      .then((data) => setContribution(Object.fromEntries(data.map((t) => [t.teamId, t]))))
+      .catch(() => {
+        // статистика вклада необязательна: без неё страница работает как раньше
+      });
+  }, []);
+
+  useEffect(() => {
+    loadContribution();
+  }, [loadContribution]);
+
+  const showCommits = (teamId: string, filter: string) => {
+    setTabs((current) => ({ ...current, [teamId]: "commits" }));
+    setCommitFilters((current) => ({ ...current, [teamId]: filter }));
+  };
 
   const assignLeader = async (teamId: string, userId: string) => {
     setActionError("");
@@ -162,10 +189,8 @@ function TeamsPanel({
               </div>
               <ul className="mt-4 space-y-2">
                 {team.members.map((member) => (
-                  <li
-                    className="flex min-w-0 items-center gap-3 text-body-sm"
-                    key={member.id}
-                  >
+                  <li className="text-body-sm" key={member.id}>
+                    <div className="flex min-w-0 items-center gap-3">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-body-xs font-bold text-brand-700">
                       {member.name.trim().charAt(0).toUpperCase()}
                     </span>
@@ -201,6 +226,21 @@ function TeamsPanel({
                         Назначить лидером
                       </button>
                     )}
+                    </div>
+                    {github[team.id]?.repo && (
+                      <MemberContribution
+                        active={
+                          tabs[team.id] === "commits" &&
+                          commitFilters[team.id] === member.id
+                        }
+                        onShowCommits={() => showCommits(team.id, member.id)}
+                        stat={
+                          contribution[team.id]?.members.find(
+                            (m) => m.userId === member.id,
+                          ) ?? { commits: 0, percent: 0, additions: 0, deletions: 0 }
+                        }
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -223,11 +263,72 @@ function TeamsPanel({
                   )}
                 </p>
               )}
-              <TeamReadme path={`/api/teacher/teams/${team.id}/readme`} />
+              <TeamTabs
+                commitTotal={contribution[team.id]?.total ?? 0}
+                tab={tabs[team.id] ?? "readme"}
+                onTab={(tab) => setTabs((current) => ({ ...current, [team.id]: tab }))}
+              >
+                {(tabs[team.id] ?? "readme") === "readme" ? (
+                  <TeamReadme embedded path={`/api/teacher/teams/${team.id}/readme`} />
+                ) : (tabs[team.id] ?? "readme") === "board" ? (
+                  <TeamBoardView teamId={team.id} />
+                ) : (
+                  <TeamCommits
+                    contribution={contribution[team.id]}
+                    filter={commitFilters[team.id] ?? ""}
+                    members={team.members}
+                    onFilterChange={(filter) =>
+                      setCommitFilters((current) => ({ ...current, [team.id]: filter }))
+                    }
+                    onSynced={loadContribution}
+                    teamId={team.id}
+                  />
+                )}
+              </TeamTabs>
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+type TeamTab = "readme" | "commits" | "board";
+
+function TeamTabs({
+  tab,
+  onTab,
+  commitTotal,
+  children,
+}: {
+  tab: TeamTab;
+  onTab: (tab: TeamTab) => void;
+  commitTotal: number;
+  children: React.ReactNode;
+}) {
+  const button = (value: TeamTab, label: string) => (
+    <button
+      aria-selected={tab === value}
+      className={`border-b-2 px-3 py-1.5 text-body-xs font-bold uppercase transition ${
+        tab === value
+          ? "border-brand-600 text-brand-700"
+          : "border-transparent text-ink-500 hover:text-ink-800"
+      }`}
+      onClick={() => onTab(value)}
+      role="tab"
+      type="button"
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="mt-4 border-t border-(--color-border) pt-2">
+      <div className="mb-2 flex gap-1 border-b border-(--color-border)" role="tablist">
+        {button("readme", "README.MD")}
+        {button("commits", `Коммиты (${commitTotal})`)}
+        {button("board", "Канбан")}
+      </div>
+      {children}
+    </div>
   );
 }

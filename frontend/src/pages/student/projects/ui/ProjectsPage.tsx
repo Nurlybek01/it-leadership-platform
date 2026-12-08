@@ -9,6 +9,14 @@ import { api } from "../../../../shared/api/client";
 import { useApiData } from "../../../../shared/lib/useApiData";
 import { Icon } from "../../../../shared/ui/Icon";
 import { Markdown } from "../../../../shared/ui/Markdown";
+import { ProjectRules } from "../../../../entities/task/ui/ProjectRules";
+import { isCurrentWeek, useSemester } from "../../../../entities/semester/model/useSemester";
+import type { Submission } from "../../../../entities/submission/model/types";
+import { StatusChip } from "../../../../entities/submission/ui/StatusChip";
+import {
+  SubmissionPanel,
+  type TeamOption,
+} from "../../../../entities/submission/ui/SubmissionPanel";
 
 type ModuleGroup = { moduleId: string; moduleTitle: string; tasks: ModuleTask[] };
 
@@ -31,7 +39,13 @@ function groupByModule(tasks: ModuleTask[]): ModuleGroup[] {
 export function ProjectsPage() {
   const { data: tasks, error, loading } = useApiData<ModuleTask[]>("/api/tasks");
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const [hasInteracted, setHasInteracted] = useState(false);
   const [taskStartError, setTaskStartError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const { data: submissions } = useApiData<Submission[]>("/api/submissions", reloadKey);
+  const { data: teams } = useApiData<TeamOption[]>("/api/teams");
+  const { data: semester } = useSemester();
+  const submissionByTask = new Map((submissions ?? []).map((item) => [item.taskId, item]));
 
   const recordTaskStart = (id: string) => {
     setTaskStartError("");
@@ -46,11 +60,14 @@ export function ProjectsPage() {
     );
   };
 
-  const isOpen = (id: string) => openIds.has(id);
+  const firstId = tasks?.[0]?.id;
+  const isOpen = (id: string) =>
+    openIds.has(id) || (!hasInteracted && id === firstId);
 
   const toggle = (id: string) => {
     const currentlyOpen = isOpen(id);
     if (!currentlyOpen) recordTaskStart(id);
+    setHasInteracted(true);
     setOpenIds((current) => {
       const next = new Set(current);
       if (currentlyOpen) next.delete(id);
@@ -76,18 +93,18 @@ export function ProjectsPage() {
         Командные проекты
       </h1>
       <p className="mt-2 max-w-2xl text-body-md text-ink-600">
-        Задания для команды по неделям. Каждое относится к модулю: сначала
-        изучите лекцию, затем выполните задание вместе с командой.
+        Проекты для команды по неделям. Каждый относится к модулю: сначала
+        изучите лекцию, затем выполните проект вместе с командой.
       </p>
 
       {loading && (
         <p className="mt-8 text-body-sm text-ink-500" role="status">
-          Загружаем задания…
+          Загружаем проекты…
         </p>
       )}
       {error && (
         <p className="mt-8 text-body-sm text-red-600" role="alert">
-          Не удалось загрузить задания: {error}
+          Не удалось загрузить проекты: {error}
         </p>
       )}
       {taskStartError && (
@@ -97,7 +114,7 @@ export function ProjectsPage() {
       )}
       {tasks && tasks.length === 0 && (
         <p className="mt-8 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
-          Преподаватель пока не опубликовал задания.
+          Преподаватель пока не опубликовал проекты.
         </p>
       )}
 
@@ -133,6 +150,8 @@ export function ProjectsPage() {
               {group.tasks.map((task) => {
                 const open = isOpen(task.id);
                 const overdue = isOverdue(task);
+                const submission = submissionByTask.get(task.id);
+                const thisWeek = isCurrentWeek(semester, task.week);
                 return (
                   <li
                     className="rounded-xl border border-(--color-border)"
@@ -146,9 +165,15 @@ export function ProjectsPage() {
                       <span className="shrink-0 rounded-md bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700">
                         Неделя {task.week}
                       </span>
+                      {thisWeek && (
+                        <span className="shrink-0 rounded-md bg-brand-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                          Эта неделя
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1 text-body-md font-bold text-ink-900">
                         {task.title}
                       </span>
+                      {submissions && <StatusChip status={submission?.status} />}
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${overdue ? "bg-ink-100 text-ink-500" : "bg-warning-50 text-warning-600"}`}
                       >
@@ -165,12 +190,22 @@ export function ProjectsPage() {
                     </button>
                     {open && (
                       <div className="border-t border-(--color-border) p-5 sm:p-6">
+                        <ProjectRules />
                         {task.description.trim() ? (
                           <Markdown>{task.description}</Markdown>
                         ) : (
                           <p className="text-body-sm text-ink-500">
                             Подробное описание пока не добавлено.
                           </p>
+                        )}
+                        {submissions && teams && (
+                          <SubmissionPanel
+                            key={`${task.id}:${submission?.updatedAt ?? "new"}`}
+                            onSaved={() => setReloadKey((key) => key + 1)}
+                            submission={submission}
+                            taskId={task.id}
+                            teams={teams}
+                          />
                         )}
                       </div>
                     )}
@@ -184,8 +219,8 @@ export function ProjectsPage() {
 
       {tasks && tasks.length > 0 && (
         <p className="mt-8 rounded-lg bg-ink-50 p-3 text-body-xs text-ink-500">
-          GitHub-репозиторий вашей команды для каждого модуля появится здесь
-          после подключения интеграции.
+          Репозиторий команды создаёт лидер во вкладке «Команда». Преподаватель
+          видит ваш README, коммиты и Kanban-доску.
         </p>
       )}
     </section>

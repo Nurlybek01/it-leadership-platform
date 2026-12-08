@@ -16,6 +16,16 @@ type Config struct {
 	UploadDir   string
 	AppURL      string // адрес фронтенда: сюда возвращаем пользователя после входа через GitHub
 	GitHub      GitHub
+
+	// ИИ-помощник преподавателя (Google Gemini). Пустой ключ — модуль выключен.
+	GeminiAPIKey string
+	GeminiModel  string
+	// Запасная модель при перегрузке основной; пусто — gemini-2.5-flash.
+	GeminiFallback string
+
+	// Секрет webhook GitHub App (GITHUB_WEBHOOK_SECRET). Пуст — приём webhook выключен,
+	// коммиты синхронизируются только вручную.
+	GitHubWebhookSecret []byte
 }
 
 // GitHub — настройки интеграции. Если ничего не задано, интеграция выключена.
@@ -52,6 +62,10 @@ func Load() (Config, error) {
 	if len(cfg.JWTSecret) < 32 {
 		return cfg, fmt.Errorf("JWT_SECRET должен быть не короче 32 символов")
 	}
+	cfg.GitHubWebhookSecret = []byte(os.Getenv("GITHUB_WEBHOOK_SECRET"))
+	cfg.GeminiAPIKey = strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
+	cfg.GeminiModel = strings.TrimSpace(os.Getenv("GEMINI_MODEL"))
+	cfg.GeminiFallback = getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash")
 	gh, err := loadGitHub(cfg.Port)
 	if err != nil {
 		return cfg, err

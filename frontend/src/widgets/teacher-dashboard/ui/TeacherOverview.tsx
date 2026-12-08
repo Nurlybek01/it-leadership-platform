@@ -2,6 +2,7 @@ import type { ModuleSummary } from "../../../entities/module/model/lecture";
 import type { ModuleTask } from "../../../entities/task/model/types";
 import { navigate } from "../../../shared/lib/router";
 import { useApiData } from "../../../shared/lib/useApiData";
+import { SemesterWeekCard } from "../../../entities/semester/ui/SemesterWeekCard";
 import { Icon } from "../../../shared/ui/Icon";
 import {
   teacherActions,
@@ -14,6 +15,10 @@ export function TeacherOverview({ name }: { name: string }) {
   const { data: tasks } = useApiData<ModuleTask[]>("/api/tasks", tasksVersion);
   const { data: modules } = useApiData<ModuleSummary[]>("/api/modules");
   const { students, studentsLoading } = useTeacherStudents();
+  const { data: pending } = useApiData<{ pending: number }>(
+    "/api/teacher/submissions/pending",
+    tasksVersion,
+  );
 
   return (
     <>
@@ -36,8 +41,12 @@ export function TeacherOverview({ name }: { name: string }) {
             navigate("/dashboard/tasks");
           }}
         >
-          Добавить задание <Icon name="arrow" className="size-4" />
+          Добавить проект <Icon name="arrow" className="size-4" />
         </button>
+      </div>
+
+      <div className="mt-8 -mb-2">
+        <SemesterWeekCard editable />
       </div>
 
       <section className="mt-8 rounded-xl bg-linear-to-br from-brand-700 to-brand-500 p-6 text-white shadow-(--shadow-card) sm:p-8">
@@ -59,7 +68,7 @@ export function TeacherOverview({ name }: { name: string }) {
         </div>
       </section>
 
-      <section className="mt-8 grid gap-4 md:grid-cols-3">
+      <section className="mt-8 grid gap-4 md:grid-cols-4">
         <Stat
           value={studentsLoading ? "…" : String(students.length)}
           label="Студентов"
@@ -72,11 +81,16 @@ export function TeacherOverview({ name }: { name: string }) {
               : "…"
           }
           label="Активных модулей"
+          color="bg-brand-500"
+        />
+        <Stat
+          value={pending ? String(pending.pending) : "…"}
+          label="Работ ждут проверки"
           color="bg-accent-500"
         />
         <Stat
           value={tasks ? String(tasks.filter((task) => task.published).length) : "…"}
-          label="Активных заданий"
+          label="Активных проектов"
           color="bg-success-500"
         />
       </section>

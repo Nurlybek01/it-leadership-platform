@@ -10,6 +10,10 @@ export type User = {
   studyGroup: string
   direction: string
   githubLogin?: string
+  // Поля профиля преподавателя
+  position?: string
+  department?: string
+  contacts?: string
 }
 
 export const roleLabels: Record<Role, string> = {

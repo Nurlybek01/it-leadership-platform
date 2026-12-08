@@ -8,6 +8,7 @@ import {
   type ColumnGroup,
   type MyScore,
 } from "../../../../entities/journal/model/types";
+import { useSemester } from "../../../../entities/semester/model/useSemester";
 import { useApiData } from "../../../../shared/lib/useApiData";
 
 const sections: { group: ColumnGroup[]; title: string }[] = [
@@ -19,6 +20,9 @@ const sections: { group: ColumnGroup[]; title: string }[] = [
 export function JournalPage() {
   const { data, error, loading } = useApiData<MyScore[]>("/api/journal/my");
   const scores = toScoreMap(data ?? []);
+  const { data: semester } = useSemester();
+  const currentSlot =
+    semester?.status === "active" ? `w${semester.week}` : null;
 
   return (
     <section
@@ -74,13 +78,18 @@ export function JournalPage() {
                           : scores.get(column.slot!);
                         return (
                           <tr
-                            className={`border-b border-(--color-border) last:border-0 ${column.compute ? "bg-brand-50/60" : column.control ? "bg-warning-50/70" : ""}`}
+                            className={`border-b border-(--color-border) last:border-0 ${column.compute ? "bg-brand-50/60" : column.control ? "bg-warning-50/70" : column.slot === currentSlot ? "bg-brand-50" : ""}`}
                             key={column.id}
                           >
                             <td
                               className={`py-2.5 pl-2 pr-4 text-body-sm ${column.compute ? "font-bold text-brand-700" : "font-semibold text-ink-700"}`}
                             >
                               {column.label}
+                              {column.slot === currentSlot && (
+                                <span className="ml-2 rounded-pill bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                  сейчас
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 pr-2 text-right text-body-sm font-bold tabular-nums text-ink-900">
                               {value === undefined || value === null ? (

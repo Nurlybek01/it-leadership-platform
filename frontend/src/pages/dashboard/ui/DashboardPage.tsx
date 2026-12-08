@@ -1,6 +1,5 @@
 import { Suspense, lazy, useEffect } from "react";
 import { useAuth } from "../../../features/auth/model/useAuth";
-import { roleLabels } from "../../../entities/user/model/types";
 import { navigate } from "../../../shared/lib/router";
 import { Icon } from "../../../shared/ui/Icon";
 import { AchievementsPage } from "../../student/achievements/ui/AchievementsPage";
@@ -14,9 +13,9 @@ import { getStudentPage, profilePath } from "../../student/model/routes";
 import { StudentSidebar } from "../../../widgets/student-dashboard/ui/StudentSidebar";
 import { TeacherOverview } from "../../../widgets/teacher-dashboard/ui/TeacherOverview";
 import { TeacherSidebar } from "../../../widgets/teacher-dashboard/ui/TeacherSidebar";
+import { TeacherNotifications } from "../../../widgets/notifications/ui/TeacherNotifications";
 import { useChatUnreadCounts } from "../../../widgets/chat/ui/useChatUnreadCounts";
 import { CoursePage } from "../../teacher/course/ui/CoursePage";
-import { KanbanPage as TeacherKanbanPage } from "../../teacher/kanban/ui/KanbanPage";
 import { ModulesPage as TeacherModulesPage } from "../../teacher/modules/ui/ModulesPage";
 import { StudentsPage } from "../../teacher/students/ui/StudentsPage";
 import { GroupsPage } from "../../teacher/groups/ui/GroupsPage";
@@ -27,6 +26,8 @@ import { BonusRequestsPage } from "../../teacher/bonus-requests/ui/BonusRequests
 import { JournalPage as StudentJournalPage } from "../../student/journal/ui/JournalPage";
 import { TasksPage } from "../../teacher/tasks/ui/TasksPage";
 import { getTeacherPage } from "../../teacher/model/routes";
+import { SubmissionsPage } from "../../teacher/submissions/ui/SubmissionsPage";
+import { TeacherProfilePage } from "../../teacher/profile/ui/TeacherProfilePage";
 
 const ProjectsPage = lazy(() =>
   import("../../student/projects/ui/ProjectsPage").then((module) => ({
@@ -57,6 +58,10 @@ export function DashboardPage({ path }: { path: string }) {
 
   if (!auth.isReady || !auth.user) return null;
 
+  // у преподавателя и студента один адрес профиля, различается только содержимое
+  const profileActive =
+    auth.user.role === "teacher" ? teacherPage === "profile" : studentPage === "profile";
+
   return (
     <main className="min-h-screen bg-(--color-bg) text-(--color-text)">
       <header className="border-b border-(--color-border) bg-white">
@@ -70,42 +75,31 @@ export function DashboardPage({ path }: { path: string }) {
             </span>
           </a>
           <div className="flex items-center gap-3">
-            {auth.user.role === "student" ? (
-              <a
-                aria-current={studentPage === "profile" ? "page" : undefined}
-                className={`block min-w-0 max-w-40 truncate rounded-md px-3 py-1.5 text-right transition-colors hover:bg-brand-50 sm:max-w-none ${studentPage === "profile" ? "bg-brand-50" : ""}`}
-                href={profilePath}
-                title="Открыть профиль"
-                onClick={(event) => {
-                  if (
-                    event.button !== 0 ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  event.preventDefault();
-                  navigate(profilePath);
-                }}
-              >
-                <p className="text-body-xs font-bold text-ink-800">
-                  {auth.user.name}
-                </p>
-                <p className="text-[10px] text-brand-600 underline-offset-2 hover:underline">
-                  {auth.user.email}
-                </p>
-              </a>
-            ) : (
-              <div className="hidden text-right sm:block">
-                <p className="text-body-xs font-bold text-ink-800">
-                  {auth.user.name}
-                </p>
-                <p className="text-[10px] text-ink-500">
-                  {roleLabels[auth.user.role]}
-                </p>
-              </div>
-            )}
+            <a
+              aria-current={profileActive ? "page" : undefined}
+              className={`block min-w-0 max-w-40 truncate rounded-md px-3 py-1.5 text-right transition-colors hover:bg-brand-50 sm:max-w-none ${profileActive ? "bg-brand-50" : ""}`}
+              href={profilePath}
+              title="Открыть профиль"
+              onClick={(event) => {
+                if (
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                navigate(profilePath);
+              }}
+            >
+              <p className="text-body-xs font-bold text-ink-800">
+                {auth.user.name}
+              </p>
+              <p className="text-[10px] text-brand-600 underline-offset-2 hover:underline">
+                {auth.user.email}
+              </p>
+            </a>
             <button
               className="rounded-md border border-(--color-border) bg-white px-4 py-2.5 text-body-sm font-semibold text-ink-800 transition-all hover:border-brand-300 hover:text-brand-600"
               onClick={auth.logout}
@@ -139,9 +133,12 @@ export function DashboardPage({ path }: { path: string }) {
                     <CoursePage />
                   </>
                 )}
+                {teacherPage === "profile" && (
+                  <TeacherProfilePage user={auth.user} onSaved={auth.setUser} />
+                )}
                 {teacherPage === "modules" && <TeacherModulesPage />}
-                {teacherPage === "kanban" && <TeacherKanbanPage />}
                 {teacherPage === "tasks" && <TasksPage />}
+                {teacherPage === "submissions" && <SubmissionsPage />}
                 {teacherPage === "students" && <StudentsPage />}
                 {teacherPage === "journal" && <TeacherJournalPage path={path} />}
                 {teacherPage === "groups" && <GroupsPage />}
@@ -186,7 +183,7 @@ export function DashboardPage({ path }: { path: string }) {
                     <ProjectsPage />
                   </Suspense>
                 )}
-                {studentPage === "kanban" && <KanbanPage />}
+                {studentPage === "kanban" && <KanbanPage user={auth.user} />}
                 {studentPage === "journal" && <StudentJournalPage />}
                 {studentPage === "bonuses" && <BonusShopPage />}
                 {studentPage === "team" && <TeamPage user={auth.user} />}
@@ -206,6 +203,7 @@ export function DashboardPage({ path }: { path: string }) {
           )}
         </div>
       </div>
+      {auth.user.role === "teacher" && <TeacherNotifications key={auth.user.id} />}
     </main>
   );
 }

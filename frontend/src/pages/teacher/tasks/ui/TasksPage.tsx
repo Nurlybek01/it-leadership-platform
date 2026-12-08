@@ -64,7 +64,7 @@ export function TasksPage() {
     );
 
   const remove = (task: ModuleTask) => {
-    if (!window.confirm(`Удалить задание «${task.title}»?`)) return;
+    if (!window.confirm(`Удалить проект «${task.title}»?`)) return;
     void run(() => api(`/api/tasks/${task.id}`, { method: "DELETE" }));
   };
 
@@ -82,13 +82,13 @@ export function TasksPage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-label font-bold uppercase tracking-wider text-brand-600">
-              Задачи для команд
+              Проекты для команд
             </p>
             <h1 className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950">
-              Задания по неделям
+              Проекты по неделям
             </h1>
             <p className="mt-2 max-w-2xl text-body-md text-ink-600">
-              Задания для команд, сгруппированные по модулям. Студенты видят только опубликованные.
+              Проекты для команд, сгруппированные по модулям. Студенты видят только опубликованные. В начале описания каждого проекта студентам автоматически показывается инструкция по работе с репозиторием.
             </p>
             {tasks && (
               <p className="mt-2 text-body-sm text-ink-500">
@@ -100,13 +100,13 @@ export function TasksPage() {
             className="rounded-md bg-brand-600 px-4 py-2.5 text-body-sm font-bold text-white hover:bg-brand-700"
             onClick={teacherActions.openTaskForm}
           >
-            Добавить задание
+            Добавить проект
           </button>
         </div>
 
         {loading && (
           <p className="mt-6 text-body-sm text-ink-500" role="status">
-            Загружаем задания…
+            Загружаем проекты…
           </p>
         )}
         {(error || actionError) && (
@@ -116,7 +116,7 @@ export function TasksPage() {
         )}
         {tasks && tasks.length === 0 && (
           <p className="mt-6 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-500">
-            Заданий пока нет. Нажмите «Добавить задание»: студенты увидят его во
+            Проектов пока нет. Нажмите «Добавить проект»: студенты увидят его во
             вкладке «Проекты» после публикации.
           </p>
         )}

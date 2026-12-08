@@ -27,6 +27,9 @@ type User struct {
 	GroupID      string `json:"groupId,omitempty"`
 	GroupName    string `json:"groupName,omitempty"`
 	GitHubLogin  string `json:"githubLogin"`
+	Position     string `json:"position"`   // должность / специализация (преподаватель)
+	Department   string `json:"department"` // кафедра / дисциплина (преподаватель)
+	Contacts     string `json:"contacts"`   // как связаться: Telegram, часы консультаций (преподаватель)
 	PasswordHash string `json:"-"`
 }
 
@@ -39,7 +42,8 @@ const userCols = `id, name, email, role, nickname, bio,
 		where m.user_id = users.id
 	), '') as study_group,
 	direction, password_hash,
-	coalesce((select login from github_accounts ga where ga.user_id = users.id), '') as github_login`
+	coalesce((select login from github_accounts ga where ga.user_id = users.id), '') as github_login,
+	job_title, department, contacts`
 
 func (s *Store) CreateUser(ctx context.Context, name, email, hash string, role Role) (User, error) {
 	u := User{Name: name, Email: email, Role: role}
@@ -55,7 +59,8 @@ func (s *Store) CreateUser(ctx context.Context, name, email, hash string, role R
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Nickname, &u.Bio, &u.StudyGroup, &u.Direction, &u.PasswordHash, &u.GitHubLogin)
+	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Nickname, &u.Bio, &u.StudyGroup, &u.Direction, &u.PasswordHash, &u.GitHubLogin,
+		&u.Position, &u.Department, &u.Contacts)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -146,6 +151,41 @@ func (s *Store) UpdateProfile(ctx context.Context, id string, p Profile) (User, 
 		return User{}, err
 	}
 	return u, nil
+}
+
+// TeacherProfile — редактируемые поля профиля преподавателя.
+type TeacherProfile struct {
+	Name       string
+	Nickname   string
+	Position   string
+	Department string
+	Contacts   string
+	Bio        string
+}
+
+func (s *Store) UpdateTeacherProfile(ctx context.Context, id string, p TeacherProfile) (User, error) {
+	return scanUser(s.pool.QueryRow(ctx,
+		`update users set name = $2, nickname = $3, job_title = $4, department = $5,
+		        contacts = $6, bio = $7
+		 where id::text = $1 and role = 'teacher' returning `+userCols,
+		id, p.Name, p.Nickname, p.Position, p.Department, p.Contacts, p.Bio))
+}
+
+// SetPassword сохраняет новый хеш пароля пользователя.
+func (s *Store) SetPassword(ctx context.Context, id, hash string) error {
+	tag, err := s.pool.Exec(ctx, `update users set password_hash = $2 where id::text = $1`, id, hash)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+// IsStudent сообщает, что пользователь существует и он студент.
+func (s *Store) IsStudent(ctx context.Context, id string) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx,
+		`select exists (select 1 from users where id::text = $1 and role = 'student')`, id).Scan(&ok)
+	return ok, err
 }
 
 func (s *Store) StudentByEmail(ctx context.Context, email, userID string) (User, error) {

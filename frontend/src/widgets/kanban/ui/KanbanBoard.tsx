@@ -29,13 +29,29 @@ export function KanbanBoard({
   title = "Kanban-доска",
   eyebrow = "Планирование",
   defaultAssignee = "Я",
+  onChange,
+  readOnly = false,
+  embedded = false,
 }: {
   initialColumns: Column[];
   title?: string;
   eyebrow?: string;
   defaultAssignee?: string;
+  /** Вызывается после каждого изменения доски пользователем. */
+  onChange?: (columns: Column[]) => void;
+  /** Только просмотр: без перетаскивания, добавления и удаления. */
+  readOnly?: boolean;
+  /** Без собственной рамки и заголовка, для вставки в другую карточку. */
+  embedded?: boolean;
 }) {
   const [columns, setColumns] = useState(initialColumns);
+  const update = (change: (current: Column[]) => Column[]) => {
+    if (readOnly) return;
+    const next = change(columns);
+    if (next === columns) return;
+    setColumns(next);
+    onChange?.(next);
+  };
   const [dragging, setDragging] = useState<{ cardId: string; from: string } | null>(null);
   const [overColumn, setOverColumn] = useState<string | null>(null);
   const [addTo, setAddTo] = useState<string | null>(null);
@@ -43,7 +59,7 @@ export function KanbanBoard({
 
   const moveCard = (cardId: string, from: string, to: string) => {
     if (from === to) return;
-    setColumns((current) => {
+    update((current) => {
       const card = current
         .find((column) => column.id === from)
         ?.cards.find((item) => item.id === cardId);
@@ -59,7 +75,7 @@ export function KanbanBoard({
   };
 
   const addCard = (columnId: string, data: Omit<Card, "id">) => {
-    setColumns((current) =>
+    update((current) =>
       current.map((column) =>
         column.id === columnId
           ? { ...column, cards: [...column.cards, { ...data, id: `c${Date.now()}` }] }
@@ -70,7 +86,7 @@ export function KanbanBoard({
   };
 
   const removeCard = (columnId: string, cardId: string) =>
-    setColumns((current) =>
+    update((current) =>
       current.map((column) =>
         column.id === columnId
           ? { ...column, cards: column.cards.filter((item) => item.id !== cardId) }
@@ -79,7 +95,7 @@ export function KanbanBoard({
     );
 
   const addColumn = (title: string) => {
-    setColumns((current) => [
+    update((current) => [
       ...current,
       { id: `col${Date.now()}`, title, accent: "bg-brand-300", cards: [] },
     ]);
@@ -87,38 +103,54 @@ export function KanbanBoard({
   };
 
   const removeColumn = (columnId: string) =>
-    setColumns((current) => current.filter((column) => column.id !== columnId));
+    update((current) => current.filter((column) => column.id !== columnId));
 
   const totalCards = columns.reduce((sum, column) => sum + column.cards.length, 0);
 
   return (
-    <section className="rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-label font-bold uppercase tracking-wider text-brand-600">
-            {eyebrow}
-          </p>
-          <h1 className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950">
-            {title}
-          </h1>
-          <p className="mt-2 max-w-2xl text-body-md text-ink-600">
-            {totalCards} карточек · перетаскивайте карточки между колонками
-          </p>
+    <section
+      className={
+        embedded
+          ? ""
+          : "rounded-xl border border-(--color-border) bg-white p-6 shadow-(--shadow-card) sm:p-8"
+      }
+    >
+      {embedded ? (
+        <p className="text-body-xs text-ink-500">
+          {totalCards} карточек · только просмотр
+        </p>
+      ) : (
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-label font-bold uppercase tracking-wider text-brand-600">
+              {eyebrow}
+            </p>
+            <h1 className="mt-3 font-display text-heading-xl font-bold tracking-tight text-ink-950">
+              {title}
+            </h1>
+            <p className="mt-2 max-w-2xl text-body-md text-ink-600">
+              {totalCards} карточек
+              {readOnly ? "" : " · перетаскивайте карточки между колонками"}
+            </p>
+          </div>
+          {!readOnly && (
+            <button
+              className="rounded-md border border-brand-200 bg-white px-4 py-2.5 text-body-sm font-bold text-brand-700 hover:border-brand-400"
+              onClick={() => setColumnFormOpen(true)}
+            >
+              + Колонка
+            </button>
+          )}
         </div>
-        <button
-          className="rounded-md border border-brand-200 bg-white px-4 py-2.5 text-body-sm font-bold text-brand-700 hover:border-brand-400"
-          onClick={() => setColumnFormOpen(true)}
-        >
-          + Колонка
-        </button>
-      </div>
+      )}
 
-      <div className="mt-6 flex gap-4 overflow-x-auto pb-2">
+      <div className={`${embedded ? "mt-2 max-h-96 overflow-y-auto" : "mt-6"} flex gap-4 overflow-x-auto pb-2`}>
         {columns.map((column, columnIndex) => (
           <div
             className={`flex w-72 shrink-0 flex-col rounded-lg border p-3 transition-colors ${overColumn === column.id ? "border-brand-400 bg-brand-50" : "border-(--color-border) bg-ink-50"}`}
             key={column.id}
             onDragOver={(event) => {
+              if (readOnly) return;
               event.preventDefault();
               setOverColumn(column.id);
             }}
@@ -137,20 +169,22 @@ export function KanbanBoard({
               <span className="rounded-pill bg-white px-2 py-0.5 text-[10px] font-bold text-ink-500">
                 {column.cards.length}
               </span>
-              <button
-                className="text-body-xs text-ink-400 hover:text-danger-600"
-                aria-label={`Удалить колонку ${column.title}`}
-                onClick={() => removeColumn(column.id)}
-              >
-                ✕
-              </button>
+              {!readOnly && (
+                <button
+                  className="text-body-xs text-ink-400 hover:text-danger-600"
+                  aria-label={`Удалить колонку ${column.title}`}
+                  onClick={() => removeColumn(column.id)}
+                >
+                  ✕
+                </button>
+              )}
             </div>
 
             <div className="mt-3 flex min-h-16 flex-1 flex-col gap-3">
               {column.cards.map((card) => (
                 <article
-                  className={`cursor-grab rounded-lg border border-(--color-border) bg-white p-3 shadow-(--shadow-card) active:cursor-grabbing ${dragging?.cardId === card.id ? "opacity-40" : ""}`}
-                  draggable
+                  className={`${readOnly ? "" : "cursor-grab active:cursor-grabbing"} rounded-lg border border-(--color-border) bg-white p-3 shadow-(--shadow-card) ${dragging?.cardId === card.id ? "opacity-40" : ""}`}
+                  draggable={!readOnly}
                   key={card.id}
                   onDragStart={() => setDragging({ cardId: card.id, from: column.id })}
                   onDragEnd={() => {
@@ -162,13 +196,15 @@ export function KanbanBoard({
                     <p className="text-body-sm font-bold text-ink-900">
                       {card.title}
                     </p>
-                    <button
-                      className="text-body-xs text-ink-300 hover:text-danger-600"
-                      aria-label={`Удалить карточку ${card.title}`}
-                      onClick={() => removeCard(column.id, card.id)}
-                    >
-                      ✕
-                    </button>
+                    {!readOnly && (
+                      <button
+                        className="text-body-xs text-ink-300 hover:text-danger-600"
+                        aria-label={`Удалить карточку ${card.title}`}
+                        onClick={() => removeCard(column.id, card.id)}
+                      >
+                        ✕
+                      </button>
+                    )}
                   </div>
                   {card.description && (
                     <p className="mt-1.5 text-body-xs text-ink-500">
@@ -185,6 +221,7 @@ export function KanbanBoard({
                       {card.assignee}
                     </span>
                   </div>
+                  {!readOnly && (
                   <div className="mt-3 flex justify-between border-t border-(--color-border) pt-2 text-body-xs">
                     <button
                       className="font-bold text-ink-400 hover:text-brand-600 disabled:opacity-30"
@@ -205,16 +242,19 @@ export function KanbanBoard({
                       Вперёд →
                     </button>
                   </div>
+                  )}
                 </article>
               ))}
             </div>
 
-            <button
-              className="mt-3 rounded-md px-2 py-2 text-left text-body-xs font-bold text-brand-600 hover:bg-white"
-              onClick={() => setAddTo(column.id)}
-            >
-              + Добавить карточку
-            </button>
+            {!readOnly && (
+              <button
+                className="mt-3 rounded-md px-2 py-2 text-left text-body-xs font-bold text-brand-600 hover:bg-white"
+                onClick={() => setAddTo(column.id)}
+              >
+                + Добавить карточку
+              </button>
+            )}
           </div>
         ))}
       </div>

@@ -2,9 +2,12 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import type { ModuleSummary } from "../../../../entities/module/model/lecture";
 import type { ModuleTask } from "../../../../entities/task/model/types";
+import { useSemester } from "../../../../entities/semester/model/useSemester";
+import { formatDue } from "../../../../entities/task/model/types";
 import { api } from "../../../../shared/api/client";
 import { MarkdownEditor } from "../../../../shared/ui/MarkdownEditor";
 import { Modal } from "../../../../shared/ui/Modal";
+import { AiAssistant } from "./AiAssistant";
 
 const inputClass =
   "mt-2 w-full rounded-md border border-(--color-border) px-3 py-2.5 text-body-sm outline-none focus:border-brand-500";
@@ -30,6 +33,17 @@ export function TaskForm({
   const [published, setPublished] = useState(task?.published ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const { data: semester } = useSemester();
+
+  // Срок: от сегодняшнего дня до последнего дня семестра. Неизменённый срок уже сохранённого
+  // проекта не проверяем, чтобы его можно было редактировать, даже если срок прошёл.
+  const [today] = useState(() =>
+    new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
+      .toISOString()
+      .slice(0, 10),
+  );
+  const endDate = semester?.endDate;
+  const dueUnchanged = Boolean(task) && dueDate === task?.dueDate;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -51,7 +65,7 @@ export function TaskForm({
       setError(
         requestError instanceof Error
           ? requestError.message
-          : "Не удалось сохранить задание.",
+          : "Не удалось сохранить проект.",
       );
       setSaving(false);
     }
@@ -61,12 +75,12 @@ export function TaskForm({
     <Modal
       onClose={onClose}
       size="lg"
-      title={task ? "Редактирование задания" : "Новое задание для команд"}
+      title={task ? "Редактирование проекта" : "Новый проект для команд"}
     >
       {modules.length === 0 ? (
         <p className="mt-6 rounded-lg bg-ink-50 p-4 text-body-sm text-ink-600">
           Сначала создайте хотя бы один модуль во вкладке «Модули»: каждое
-          задание привязывается к модулю.
+          проект привязывается к модулю.
         </p>
       ) : (
         <form className="mt-6 space-y-4" onSubmit={(event) => void submit(event)}>
@@ -102,12 +116,30 @@ export function TaskForm({
               Срок сдачи
               <input
                 className={inputClass}
+                max={dueUnchanged ? undefined : endDate}
+                min={dueUnchanged ? undefined : today}
                 onChange={(event) => setDueDate(event.target.value)}
                 type="date"
                 value={dueDate}
               />
+              <span className="mt-1.5 block text-body-xs font-normal text-ink-500">
+                {endDate
+                  ? `Не раньше сегодняшнего дня и не позже ${formatDue(endDate)} — конца семестра.`
+                  : semester
+                    ? "Не раньше сегодняшнего дня. Дата начала семестра не задана — верхняя граница не проверяется."
+                    : ""}
+              </span>
             </label>
           </div>
+
+          <AiAssistant
+            hasContent={Boolean(title.trim() || description.trim())}
+            moduleId={moduleId}
+            onDraft={(draft) => {
+              setTitle(draft.title);
+              setDescription(draft.description);
+            }}
+          />
 
           <label className={labelClass}>
             Название
@@ -157,7 +189,7 @@ export function TaskForm({
             disabled={saving}
             type="submit"
           >
-            {saving ? "Сохраняем…" : task ? "Сохранить" : "Добавить задание"}
+            {saving ? "Сохраняем…" : task ? "Сохранить" : "Добавить проект"}
           </button>
         </form>
       )}

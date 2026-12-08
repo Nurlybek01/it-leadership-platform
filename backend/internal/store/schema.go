@@ -2,7 +2,7 @@ package store
 
 // Схема БД. Применяется при каждом старте (всё идемпотентно: if not exists / do $migration$).
 // Порядок важен: модули ссылаются на users, задания — на модули.
-const schema = coreSchema + modulesSchema + tasksSchema + journalSchema + githubSchema + achievementsSchema
+const schema = coreSchema + modulesSchema + tasksSchema + submissionsSchema + journalSchema + githubSchema + achievementsSchema + settingsSchema
 
 const coreSchema = `
 create table if not exists users (
@@ -18,6 +18,10 @@ alter table users add column if not exists nickname    text not null default '';
 alter table users add column if not exists bio         text not null default '';
 alter table users add column if not exists study_group text not null default '';
 alter table users add column if not exists direction   text not null default '';
+-- Поля профиля преподавателя.
+alter table users add column if not exists job_title   text not null default '';
+alter table users add column if not exists department  text not null default '';
+alter table users add column if not exists contacts    text not null default '';
 
 create table if not exists student_groups (
   id         uuid primary key default gen_random_uuid(),
@@ -211,6 +215,66 @@ create table if not exists team_repos (
   created_by uuid references users(id) on delete set null,
   created_at timestamptz not null default now()
 );
+-- История коммитов репозитория команды (синхронизация и webhook push).
+create table if not exists team_commits (
+  id                  bigserial primary key,
+  team_id             uuid not null references student_teams(id) on delete cascade,
+  repo_name           text not null,
+  sha                 text not null,
+  message             text not null default '',
+  author_github_login text not null default '',
+  author_name         text not null default '',
+  author_email        text not null default '',
+  student_id          uuid references users(id) on delete set null,
+  branch              text not null default '',
+  additions           int  not null default 0,
+  deletions           int  not null default 0,
+  files_changed       jsonb not null default '[]',
+  details_loaded      boolean not null default false,
+  html_url            text not null default '',
+  committed_at        timestamptz not null,
+  unique (repo_name, sha)
+);
+create index if not exists team_commits_team_idx
+  on team_commits (team_id, committed_at desc);
+-- Kanban-доска команды: вся доска одним документом; version защищает от потери правок
+-- при одновременном редактировании участниками.
+create table if not exists team_boards (
+  team_id    uuid primary key references student_teams(id) on delete cascade,
+  columns    jsonb not null default '[]',
+  version    int not null default 1,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references users(id) on delete set null
+);
+`
+
+// Общие настройки платформы (ключ — значение), например дата начала семестра.
+const settingsSchema = `
+create table if not exists app_settings (
+  key   text primary key,
+  value text not null
+);
+`
+
+// Сдача проекта командой: одна запись на пару «проект — команда». Преподаватель принимает
+// работу или возвращает её на доработку с комментарием; повторная сдача снова ставит
+// статус submitted.
+const submissionsSchema = `
+create table if not exists task_submissions (
+  id             uuid primary key default gen_random_uuid(),
+  task_id        uuid not null references module_tasks(id) on delete cascade,
+  team_id        uuid not null references student_teams(id) on delete cascade,
+  submitted_by   uuid references users(id) on delete set null,
+  url            text not null default '',
+  comment        text not null default '',
+  status         text not null default 'submitted' check (status in ('submitted', 'accepted', 'returned')),
+  review_comment text not null default '',
+  reviewed_at    timestamptz,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  unique (task_id, team_id)
+);
+create index if not exists task_submissions_team_idx on task_submissions (team_id);
 `
 
 const achievementsSchema = `

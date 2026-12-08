@@ -68,6 +68,9 @@ func (s *Store) ListTasks(ctx context.Context, onlyPublished bool) ([]Task, erro
 	return list, rows.Err()
 }
 
+// TaskByID возвращает задание или ErrNotFound.
+func (s *Store) TaskByID(ctx context.Context, id string) (Task, error) { return s.taskByID(ctx, id) }
+
 func (s *Store) taskByID(ctx context.Context, id string) (Task, error) {
 	return scanTask(s.pool.QueryRow(ctx, `
 		select `+taskCols+`
